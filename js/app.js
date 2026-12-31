@@ -1,0 +1,1634 @@
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // ---------- Pomůcky ----------
+
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    for (const [key, value] of Object.entries(props || {})) {
+      if (value === null || value === undefined || value === false) continue;
+      if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+      else el.setAttribute(key, value === true ? '' : value);
+    }
+    el.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false));
+    return el;
+  }
+
+  const pad = n => String(n).padStart(2, '0');
+  const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dateOf = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+  const todayKey = () => keyOf(new Date());
+  const isDateKey = key => typeof key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key) && keyOf(dateOf(key)) === key;
+
+  const fmtDay = new Intl.DateTimeFormat('cs', { weekday: 'long', day: 'numeric', month: 'long' });
+  const fmtDayYear = new Intl.DateTimeFormat('cs', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const fmtDate = new Intl.DateTimeFormat('cs', { day: 'numeric', month: 'long' });
+  const fmtTime = new Intl.DateTimeFormat('cs', { hour: 'numeric', minute: '2-digit' });
+  const MONTHS_IN = ['lednu', 'únoru', 'březnu', 'dubnu', 'květnu', 'červnu', 'červenci', 'srpnu', 'září', 'říjnu', 'listopadu', 'prosinci'];
+  const MONTHS_SHORT = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro'];
+  const MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+
+  const capital = s => s.charAt(0).toLocaleUpperCase('cs') + s.slice(1);
+  const plural = (n, one, few, many) => (n === 1 ? one : n >= 2 && n <= 4 ? few : many);
+  const money = n => new Intl.NumberFormat('cs', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }).format(n) + ' Kč';
+  const round2 = n => Math.round(n * 100) / 100;
+  const sum = list => round2(list.reduce((s, e) => s + (e.price ?? 0), 0));
+  const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+
+  // Vrátí číslo, null (prázdné pole), nebo undefined (nejde přečíst).
+  function parsePrice(text) {
+    const clean = text.replace(',', '.').replace(/\.$/, '');
+    if (!clean) return null;
+    if (!/^\d{1,5}(\.\d{1,2})?$/.test(clean)) return undefined;
+    return Number(clean);
+  }
+
+  // Nechá z textu jen to, co patří do ceny: číslice a jednu čárku, nejvýš 9999,99.
+  function onlyPrice(text) {
+    const digits = text.replace(text.includes(',') ? /[^\d,]/g : /[^\d.]/g, '').replace('.', ',');
+    const [whole, ...rest] = digits.split(',');
+    const crowns = whole.replace(/^0+(?=\d)/, '').slice(0, 4);
+    return crowns && rest.length ? `${crowns},${rest.join('').replace(/\D/g, '').slice(0, 2)}` : crowns;
+  }
+
+  // Drobná nastavení. Když úložiště není k dispozici, platí jen do zavření.
+  const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* nevadí */ } };
+  const recall = key => { try { return localStorage.getItem(key); } catch { return null; } };
+
+  // ---------- Data ----------
+
+  let entries = [];
+  let saved = new Map();
+  let cache = new Map();
+  let view = monthOf(todayKey());
+
+  function monthOf(key) { return { y: Number(key.slice(0, 4)), m: Number(key.slice(5, 7)) - 1 }; }
+  const monthKey = (y, m) => `${y}-${pad(m + 1)}`;
+  const shift = ({ y, m }, by) => { const d = new Date(y, m + by, 1); return { y: d.getFullYear(), m: d.getMonth() }; };
+  const inMonth = ({ y, m }) => entries.filter(e => e.date.startsWith(monthKey(y, m) + '-'));
+  const byTime = (a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt;
+
+  function flavor(id) {
+    if (!cache.has(id)) cache.set(id, Flavors.resolve(id, saved.get(id)));
+    return cache.get(id);
+  }
+
+  function allFlavors() {
+    const own = [...saved.values()].filter(f => !Flavors.isBuiltin(f.id)).sort((a, b) => a.createdAt - b.createdAt);
+    return [...own, ...Flavors.list].map(f => flavor(f.id)).filter(f => !f.missing);
+  }
+
+  // ---------- Red Bull ----------
+
+  // Je navíc: dokud si ho člověk v nastavení nezapne, appka o něm mlčí. Kdo už ho v zápiskách má (třeba ze zálohy
+  // z jiného telefonu), má ho zapnutý sám od sebe. Vypnutí nic nemaže, Red Bully se jen přestanou nabízet.
+  const BULL_KEY = 'monster-zapisnik-redbull';
+  let bullChoice = recall(BULL_KEY);
+  const isBull = e => flavor(e.flavorId).brand === 'redbull';
+  const hasBulls = () => entries.some(isBull);
+  const bullsOn = () => (bullChoice ? bullChoice === 'ano' : hasBulls());
+  const offered = f => f.brand !== 'redbull' || bullsOn();
+
+  // Jak se tomu, co je v zápisech, říká: samé Monstery, samé Red Bully, nebo obojí (js/words.js).
+  // talk = totéž pro obecné texty, které nemluví o konkrétních zápisech.
+  const talk = () => (bullsOn() || hasBulls() ? 'mix' : 'monster');
+  function kindOf(list) {
+    const bulls = list.filter(isBull).length;
+    return !list.length ? talk() : !bulls ? 'monster' : bulls === list.length ? 'redbull' : 'mix';
+  }
+  const drinks = list => Words.count(list.length, kindOf(list));
+
+  async function reload() {
+    const [e, f] = await Promise.all([Db.all('entries'), Db.all('flavors')]);
+    entries = e.sort(byTime);
+    saved = new Map(f.map(x => [x.id, x]));
+    cache = new Map();
+  }
+
+  async function guard(work) {
+    try {
+      await work();
+      return true;
+    } catch (err) {
+      console.error(err);
+      toast(err?.name === 'QuotaExceededError' ? 'Nepovedlo se uložit, v prohlížeči došlo místo.' : 'Nepovedlo se uložit. Zkus to prosím znovu.');
+      return false;
+    }
+  }
+
+  // ---------- Dialogy a oznámení ----------
+
+  const openDialogs = () => [...document.querySelectorAll('dialog[open]')];
+
+  document.querySelectorAll('dialog').forEach(dialog => {
+    // Klik vedle okna ho zavře. Tah, který začal uvnitř (označování textu), ne.
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', e => { pressedOutside = e.target === dialog; });
+    dialog.addEventListener('click', e => {
+      if ((e.target === dialog && pressedOutside) || e.target.closest('[data-close]')) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      placeToast();
+      settleViewport();
+      if (!openDialogs().length && document.activeElement === document.body) $('plus').focus({ preventScroll: true });
+    });
+  });
+
+  let toastTimer = 0;
+  // Oznámení musí být uvnitř otevřeného okna, jinak by na něj nešlo kliknout.
+  function placeToast() {
+    const host = openDialogs().pop() || document.body;
+    if ($('toast').parentNode !== host) host.append($('toast'));
+  }
+  function toast(text, action) {
+    const el = $('toast');
+    const [label, button] = el.children;
+    placeToast();
+    label.textContent = text;
+    button.hidden = !action;
+    if (action) {
+      button.textContent = action.label;
+      button.onclick = () => { el.hidden = true; action.run(); };
+    }
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, action ? 8000 : 4500);
+  }
+
+  // klepnutí na oznámení ho schová, ať nepřekáží
+  $('toast').addEventListener('click', () => { $('toast').hidden = true; });
+
+  // ---------- Obrázky plechovek ----------
+
+  // Když se oficiální obrázek nenačte (třeba bez internetu), naskočí čistá plechovka bez potisku.
+  const broken = new Set();
+  function can(f, props = {}) {
+    const img = h('img', { alt: '', draggable: 'false', referrerpolicy: 'no-referrer', ...props });
+    img.addEventListener('error', () => {
+      if (img.src === f.fallback) return;
+      broken.add(f.src);
+      // ať se nepovedený obrázek nedrží v paměti pro použití bez internetu
+      if (onWeb && window.caches) caches.open('monster-zapisnik-obrazky').then(c => c.delete(f.src)).catch(() => {});
+      img.src = f.fallback;
+    });
+    img.src = broken.has(f.src) ? f.fallback : f.src;
+    // Než se obrázek načte, drží jeho místo obrys plechovky.
+    if (!img.complete) {
+      img.classList.add('loading');
+      img.addEventListener('load', () => img.classList.remove('loading'), { once: true });
+    }
+    return img;
+  }
+  addEventListener('online', () => broken.clear());
+
+  // Obrázky se stáhnou do paměti prohlížeče předem, ať je lednice hned plná.
+  function warmUp() {
+    allFlavors().filter(f => !f.hidden && offered(f) && f.src !== f.fallback).forEach(f => can(f));
+  }
+
+  // Nové okno schová staré oznámení, ať nezůstane viset pod ním.
+  function showDialog(id) {
+    $('toast').hidden = true;
+    $(id).showModal();
+  }
+
+  // ---------- Hlavní obrazovka ----------
+
+  // Rok se odemyká na Silvestra. Od té chvíle jde listovat novým rokem
+  // a ze starého je hotový Wrapped. Počítá se to z data, takže to platí každý rok.
+  const isEve = () => todayKey().endsWith('-12-31');
+  const openYear = () => new Date().getFullYear() + (isEve() ? 1 : 0);
+  const hasYear = y => entries.some(e => e.date.startsWith(`${y}-`));
+  const lastMonth = () => {
+    const last = entries.length ? Number(entries[entries.length - 1].date.slice(0, 4)) : 0;
+    return monthKey(Math.max(openYear(), last), 11);
+  };
+
+  // Animace se řídí systémem, dokud si je člověk v nastavení nepřepne sám.
+  const systemCalm = matchMedia('(prefers-reduced-motion: reduce)');
+  const MOTION_KEY = 'monster-zapisnik-animace';
+  let motion = recall(MOTION_KEY);
+  const isCalm = () => (motion ? motion === 'ne' : systemCalm.matches);
+  function applyMotion() {
+    document.documentElement.classList.toggle('calm', isCalm());
+    $('motion').checked = !isCalm();
+    $('motion-note').hidden = !systemCalm.matches;
+  }
+  systemCalm.addEventListener('change', applyMotion);
+  $('motion').addEventListener('change', e => {
+    motion = e.target.checked ? 'ano' : 'ne';
+    remember(MOTION_KEY, motion);
+    applyMotion();
+  });
+  applyMotion();
+
+  let justAdded = null;
+
+  // Příchutě měsíce od nejpitější: [id, počet]
+  function rankingOf(list) {
+    const counts = new Map();
+    list.forEach(e => counts.set(e.flavorId, (counts.get(e.flavorId) || 0) + 1));
+    return [...counts].sort((a, b) => b[1] - a[1] || flavor(a[0]).name.localeCompare(flavor(b[0]).name, 'cs'));
+  }
+
+  // Všechno znovu: po změně dat, příchutí nebo dne.
+  function render() {
+    const focused = document.activeElement?.dataset?.date;
+    renderTitle();
+    $('plus').setAttribute('aria-label', Words.say('Zapsat {monster}', talk()));
+    pagers.forEach(p => { p.clear(); p.show(view); });
+    if (focused) $('days').querySelector(`[data-date="${focused}"]`)?.focus({ preventScroll: true });
+    paintTone();
+    renderGate();
+    renderProgress();
+    if (pageNow() === 'settings') renderSettings();
+    justAdded = null;
+    finishLater(200);
+  }
+
+  // Celá stránka svítí barvou příchutě, která v měsíci vede.
+  let toneNow = null;
+  function paintTone() {
+    const top = rankingOf(inMonth(view))[0], tone = top ? flavor(top[0]).tone : '#a5dc1e';
+    if (tone === toneNow) return;
+    toneNow = tone;
+    document.documentElement.style.setProperty('--tone', tone);
+    document.querySelectorAll('.aura').forEach(aura => {
+      const next = aura.querySelector('i:not(.on)');
+      next.style.setProperty('--tone', tone);
+      aura.querySelector('i.on').classList.remove('on');
+      next.classList.add('on');
+    });
+  }
+
+  // ---------- Listování měsíci ----------
+
+  // Pruh s měsíci. Ten, co je vidět, má po stranách hotové sousedy, takže se při tahu nic nekreslí, jen se posouvá
+  // celý pruh. Klidová poloha je vždycky nula: při přechodu se listy přeskládají a pruh se o stejný kus vrátí.
+  const GAP = 32;
+  const orderOf = v => v.y * 12 + v.m;
+  function Pager(strip, make) {
+    const sheets = new Map(); // pořadí měsíce → list
+    let now = null, ride = null;
+    function place(el, at) {
+      el.style.translate = at ? `calc(${Math.sign(at)} * (100% + ${GAP}px)) 0` : '';
+      el.classList.toggle('near', at !== 0);
+      if (!at) el.inert = false;
+      // id nese jen list, který je vidět
+      for (const x of [el, ...el.querySelectorAll('[data-part]')]) if (at) x.removeAttribute('id'); else x.id = x.dataset.part;
+    }
+    function sheet(n) {
+      if (sheets.has(n)) return;
+      const el = make({ y: Math.floor(n / 12), m: n % 12 });
+      place(el, n - now);
+      sheets.set(n, el);
+      strip.append(el);
+    }
+    const keep = test => sheets.forEach((el, n) => { if (!test(n)) { el.remove(); sheets.delete(n); } });
+    const self = {
+      clear() { keep(() => false); now = null; },
+      show(v) {
+        const n = orderOf(v), old = now;
+        if (n === old) return;
+        now = n;
+        // při skoku o víc měsíců zůstane vedle jen ten, ze kterého se odchází
+        keep(k => k === n || k === old || (old !== null && Math.abs(n - old) === 1 && Math.abs(k - n) === 1));
+        [...sheets].sort(([a]) => (a === n ? 1 : -1)).forEach(([k, el]) => place(el, k - n));
+        sheet(n);
+      },
+      // po dojezdu: vzdálené listy pryč, na sousední nejde klepnout ani se na ně dostat klávesnicí
+      tidy() { keep(k => Math.abs(k - now) <= 1); sheets.forEach((el, k) => { if (k !== now) el.inert = true; }); },
+      // připraví souseda, za zamčený konec se nejde
+      ready(side) { if (now !== null && (side < 0 || !atEnd())) sheet(now + side); },
+      width: () => strip.offsetWidth + GAP,
+      // kde pruh je právě teď, i když ještě dojíždí
+      offset: () => new DOMMatrixReadOnly(getComputedStyle(strip).transform).e,
+      move(x) {
+        ride?.cancel();
+        ride = null;
+        strip.style.transform = x ? `translateX(${x.toFixed(1)}px)` : '';
+      },
+      // Dojezd do klidu jako pružina bez kmitání: naváže na rychlost prstu (px/ms) a nepřejede. Vrací délku v ms.
+      glide(x, speed = 0) {
+        self.move(0);
+        if (isCalm() || Math.abs(x) < .5) return 0;
+        const pull = .015, a = x, b = Math.sign(x) * Math.max(0, Math.sign(x) * (speed + pull * x)), frames = [];
+        for (let t = 0; t < 900; t += 16) {
+          const at = (a + b * t) * Math.exp(-pull * t);
+          if (Math.abs(at) < .3) break;
+          frames.push({ transform: `translateX(${at.toFixed(2)}px)` });
+        }
+        frames.push({ transform: 'translateX(0px)' });
+        ride = strip.animate(frames, { duration: (frames.length - 1) * 16 });
+        return (frames.length - 1) * 16;
+      },
+      // drobné naskočení, když se měsíc mění jinak než listováním
+      appear(way) {
+        self.move(0);
+        if (!isCalm()) ride = strip.animate([{ transform: `translateX(${way > 0 ? 36 : -36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+        return 320;
+      },
+    };
+    return self;
+  }
+  const daysPager = Pager($('days-reel'), daysOf), statsPager = Pager($('stats-reel'), statsOf);
+  const pagers = [daysPager, statsPager];
+  // Na telefonu je vidět buď kalendář, nebo přehled měsíce. Na počítači obojí a listuje se kalendářem.
+  const onPhone = matchMedia('(max-width: 760px)');
+  const pager = () => (pageNow() === 'stats' && onPhone.matches ? statsPager : daysPager);
+
+  // Co při listování nemusí být hned, počká, až měsíc dojede: barva stránky, druhý pohled a noví sousedi.
+  // Každé zvlášť, ať appka mezitím stíhá prst. Dokud je prst na displeji, nic se nevyměňuje.
+  let held = false, waiting = false, finishing = 0, todo = [];
+  function finishLater(ms) {
+    todo = [() => pagers.forEach(p => p.show(view)), paintTone, () => pager().ready(-1), () => pager().ready(1), () => pager().tidy(), settleHeight];
+    waiting = false;
+    clearTimeout(finishing);
+    finishing = setTimeout(finish, ms);
+  }
+  function finish() {
+    clearTimeout(finishing);
+    waiting = held;
+    if (held || !todo.length) return;
+    todo.shift()();
+    finishing = setTimeout(finish, 16);
+  }
+  // Kratší přehled by stránku pod prstem utrhl, tak se výška drží a stránka nejdřív plynule dojede nahoru.
+  function settleHeight() {
+    const strip = $('stats-reel');
+    if (!strip.style.minHeight) return;
+    const over = scrollY + innerHeight - (document.documentElement.scrollHeight - strip.offsetHeight + $('stats').offsetHeight);
+    if (over > 0) scrollBy({ top: -over, behavior: isCalm() ? 'auto' : 'smooth' });
+    setTimeout(() => { strip.style.minHeight = ''; }, over > 0 && !isCalm() ? 450 : 0);
+  }
+
+  // Přejde na jiný měsíc. speed je rychlost prstu, softly = jen naskočí, bez přejetí přes celou šířku.
+  function go(to, { speed = 0, softly = false } = {}) {
+    const by = orderOf(to) - orderOf(view), p = pager();
+    if (!by) { finishLater(p.glide(p.offset(), speed)); return; }
+    const from = p.offset(), width = p.width();
+    if (p === statsPager) $('stats-reel').style.minHeight = `${$('stats-reel').offsetHeight}px`;
+    view = to;
+    p.show(view);
+    renderTitle(by);
+    // na počítači je přehled vedle kalendáře, tam se mění s ním
+    if (!onPhone.matches) statsPager.show(view);
+    finishLater((softly ? p.appear(by) : p.glide(from + Math.sign(by) * width, speed)) + 30);
+  }
+
+  const atEnd = () => monthKey(view.y, view.m) >= lastMonth();
+  function turn(by, speed) {
+    if (by < 0 || !atEnd()) { go(shift(view, by), { speed }); return; }
+    toast(`Rok ${view.y + 1} se odemkne na Silvestra.`);
+    go(view, { speed });
+  }
+
+  // Tah prstem. axis = směr, onMove dostává posun v px, onEnd výsledek (-1, 0, nebo 1) a rychlost prstu v px/ms.
+  // Myš se nechává být, ta má tlačítka.
+  function swipe(el, { axis = 'x', onMove = () => {}, onEnd }) {
+    const along = e => (axis === 'x' ? e.clientX : e.clientY), across = e => (axis === 'x' ? e.clientY : e.clientX);
+    let from = null, by = 0, active = false, swiped = false, trail = [];
+    el.addEventListener('pointerdown', e => {
+      swiped = false;
+      if (e.pointerType === 'mouse' || !e.isPrimary) return;
+      // od kraje displeje se táhne systémové gesto zpět
+      if (axis === 'x' && Math.min(e.clientX, innerWidth - e.clientX) < 20) return;
+      from = { id: e.pointerId, a: along(e), c: across(e), t: e.timeStamp };
+      by = 0;
+      active = false;
+      trail = [];
+    });
+    el.addEventListener('pointermove', e => {
+      if (e.pointerId !== from?.id) return;
+      by = along(e) - from.a;
+      if (!active && (Math.abs(by) < 10 || Math.abs(by) < Math.abs(across(e) - from.c) * 1.3)) return;
+      active = swiped = true;
+      trail = [...trail.filter(p => e.timeStamp - p.t < 90), { t: e.timeStamp, by }];
+      onMove(by);
+    });
+    const end = cancelled => e => {
+      if (e.pointerId !== from?.id) return;
+      const quick = Math.abs(by) > 30 && Math.abs(by) / (e.timeStamp - from.t) > .45;
+      const result = !cancelled && (quick || Math.abs(by) > 80) ? Math.sign(by) : 0;
+      from = null;
+      // rychlost v posledním okamžiku, prst zastavený před puštěním má nulovou
+      const [a, z] = [trail[0], trail[trail.length - 1]];
+      const speed = !cancelled && a && z.t > a.t && e.timeStamp - z.t < 60 ? (z.by - a.by) / (z.t - a.t) : 0;
+      if (active) onEnd(result, speed);
+    };
+    el.addEventListener('pointerup', end(false));
+    el.addEventListener('pointercancel', end(true));
+    // tah není klepnutí
+    el.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
+  }
+
+  // Měsíc jede přesně za prstem, na zamčeném konci jen trochu. Jde ho chytit i v půlce dojezdu.
+  let grip = null;
+  swipe($('board'), {
+    onMove(px) {
+      const p = pager();
+      grip ||= { px, x: p.offset(), width: p.width() };
+      const x = grip.x + px - grip.px, stop = grip.width - 1;
+      if (x) p.ready(x < 0 ? 1 : -1);
+      p.move(x < 0 && atEnd() ? x * .2 : Math.max(-stop, Math.min(stop, x)));
+    },
+    onEnd(way, speed) {
+      grip = null;
+      // švihnutí zpátky znamená, že si to člověk rozmyslel
+      if (way && speed * way > -.25) turn(-way, speed); else go(view, { speed });
+    },
+  });
+  $('board').addEventListener('pointerdown', () => { held = true; });
+  ['pointerup', 'pointercancel'].forEach(type => addEventListener(type, () => { held = false; if (waiting) finishing = setTimeout(finish, 60); }));
+
+  // Okna vysunutá zespodu jdou stáhnout dolů za horní okraj.
+  document.querySelectorAll('.sheet').forEach(sheet => {
+    const move = px => { sheet.style.translate = px > 0 ? `0 ${Math.round(px)}px` : ''; };
+    swipe(sheet.querySelector('.sheet-head'), { axis: 'y', onMove: move, onEnd: way => { move(0); if (way > 0) sheet.close(); } });
+  });
+
+  // Klávesnice na iPhonu stránku nezmenší, jen ji zakryje. Styly podle tohohle poznají, kolik místa zbylo.
+  const viewport = window.visualViewport;
+  function fitKeyboard() {
+    const root = document.documentElement;
+    root.classList.toggle('kb', viewport.scale < 1.05 && root.clientHeight - viewport.height > 120);
+    root.style.setProperty('--vh', `${Math.round(viewport.height)}px`);
+    root.style.setProperty('--vt', `${Math.round(viewport.offsetTop)}px`);
+  }
+  if (viewport) ['resize', 'scroll'].forEach(type => viewport.addEventListener(type, fitKeyboard));
+
+  // Po schování klávesnice si iOS 26 a 27 někdy myslí, že je displej pořád o kus menší,
+  // a spodní lišta se utrhne od kraje. Posun o bod tam a zpátky ho srovná.
+  function settleViewport() {
+    if (!viewport) return;
+    setTimeout(() => {
+      const typing = document.activeElement?.matches('input:not([type="checkbox"], [type="file"])');
+      const off = Math.abs(innerHeight - viewport.offsetTop - viewport.height);
+      if (typing || Math.abs(viewport.scale - 1) > .01 || off <= 1 || off > 120) return;
+      scrollBy(0, -1);
+      scrollBy(0, 1);
+    }, 350);
+  }
+  addEventListener('focusout', settleViewport);
+
+  // Rozestavení plechovek v jednom dni: [posun v šířkách plechovky, natočení]
+  const FAN = { 1: [[0, 0]], 2: [[-.42, -6], [.42, 6]], 3: [[-.62, -10], [0, 0], [.62, 10]] };
+
+  // Nadpis s tlačítky a zvýrazněný den v týdnu. by = směr listování.
+  function renderTitle(by = 0) {
+    const { y, m } = view, today = todayKey();
+    $('month-title').replaceChildren(h('span', {}, capital(MONTHS[m])), ' ', h('span', { class: 'y' }, String(y)));
+    const next = $('next-month');
+    const locked = monthKey(y, m) >= lastMonth();
+    next.setAttribute('aria-disabled', String(locked));
+    next.classList.toggle('locked', locked);
+    next.title = locked ? `Rok ${y + 1} se odemkne na Silvestra` : '';
+    next.setAttribute('aria-label', locked ? next.title : 'Další měsíc');
+    const thisMonth = monthKey(y, m) === today.slice(0, 7);
+    $('go-today').hidden = thisMonth;
+    [...$('weekdays').children].forEach((x, i) => x.classList.toggle('now', thisMonth && i === (dateOf(today).getDay() + 6) % 7));
+    if (by && !isCalm()) $('month-title').animate([{ transform: `translateX(${by > 0 ? 22 : -22}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  }
+
+  // List kalendáře s jedním měsícem
+  function daysOf({ y, m }) {
+    const today = todayKey();
+    const byDay = inMonth({ y, m }).reduce((map, e) => map.set(e.date, [...(map.get(e.date) || []), e]), new Map());
+    const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+    const count = new Date(y, m + 1, 0).getDate();
+    const cells = Array.from({ length: offset }, () => h('span', { class: 'blank' }));
+
+    for (let d = 1; d <= count; d++) {
+      const key = `${monthKey(y, m)}-${pad(d)}`;
+      const drunk = byDay.get(key) || [];
+      const names = drunk.map(e => flavor(e.flavorId).name).join(', ');
+      const shown = drunk.slice(-3);
+      const tones = shown.map(e => flavor(e.flavorId).tone);
+      const glow = { 1: [tones[0], tones[0], tones[0]], 2: [tones[0], `color-mix(in oklab, ${tones[0]}, ${tones[1]})`, tones[1]], 3: tones }[shown.length];
+      cells.push(h('button', {
+        type: 'button',
+        class: ['day', key === today && 'today', drunk.length && `has n${shown.length}`, [0, 6].includes((offset + d) % 7) && 'weekend'].filter(Boolean).join(' '),
+        style: glow ? glow.map((c, i) => `--t${i + 1}:${c}`).join(';') : null,
+        'data-date': key,
+        disabled: key > today && !drunk.length,
+        'aria-label': `${fmtDay.format(dateOf(key))}, ${drunk.length ? `${drunk.length} ${drinks(drunk)}: ${names}` : 'nic'}`,
+        'aria-current': key === today ? 'date' : null,
+        title: names || null,
+        onclick: () => (drunk.length ? openDay(key) : openAdd({ date: key })),
+      },
+        h('span', { class: 'num' }, String(d)),
+        drunk.length
+          ? h('span', { class: 'cans' }, shown.map((e, i) => can(flavor(e.flavorId), {
+            class: e.id === justAdded ? 'drop-in' : null,
+            style: `--x:${FAN[shown.length][i][0]};--r:${FAN[shown.length][i][1]}deg`,
+          })))
+          : key <= today && h('span', { class: 'ghost', 'aria-hidden': 'true' }),
+        drunk.length > 3 && h('span', { class: 'more' }, `${drunk.length}×`),
+        drunk.some(e => e.id === justAdded) && h('span', { class: 'splash' }),
+      ));
+    }
+    // podle počtu týdnů se na telefonu řídí výška políček, ať se měsíc vejde na displej
+    return h('div', { class: 'days', 'data-part': 'days', style: `--weeks:${Math.ceil((offset + count) / 7)}` }, cells);
+  }
+
+  // List přehledu: souhrn měsíce, rok a police
+  function statsOf(month) {
+    const list = inMonth(month), ranking = rankingOf(list);
+    return h('div', { class: 'stats', 'data-part': 'stats' },
+      h('div', { class: 'side' },
+        h('section', { class: 'summary', 'data-part': 'summary', 'aria-label': 'Přehled měsíce' }, summaryOf(month, list, ranking)),
+        h('section', { class: 'year', 'data-part': 'year', 'aria-label': 'Přehled roku' }, yearOf(month))),
+      h('section', { class: 'lineup', 'data-part': 'lineup', 'aria-label': 'Vypité příchutě', hidden: !ranking.length }, lineupOf(month, list, ranking)),
+    );
+  }
+
+  function summaryOf(month, list, ranking) {
+    const prevMonth = shift(month, -1);
+    const isNow = monthKey(month.y, month.m) === todayKey().slice(0, 7);
+    const star = ranking.length ? flavor(ranking[0][0]) : null;
+
+    const hero = h('div', { class: 'hero' + (star ? '' : ' none') },
+      h('strong', { class: list.length > 99 ? 'long' : null }, String(list.length)),
+      star && can(star),
+      h('p', {}, `${drinks(list)} v\u00a0${MONTHS_IN[month.m]}`),
+      ranking.length > 1 && ranking[0][1] > ranking[1][1] && h('p', { class: 'star' }, 'Nejvíc ', h('b', {}, star.name), ` ${ranking[0][1]}×`),
+    );
+
+    if (!list.length) {
+      return [hero, h('p', { class: 'empty' }, monthKey(month.y, month.m) > todayKey().slice(0, 7)
+        ? 'Tenhle měsíc teprve přijde.'
+        : entries.length ? 'V tomhle měsíci nic zapsaného není.' : Words.say('První {monster} zapíšeš zeleným pluskem dole.', talk()))];
+    }
+
+    const priced = list.filter(e => e.price !== null);
+    const noPrice = list.length - priced.length;
+    const total = sum(priced);
+    const days = new Set(list.map(e => e.date)).size;
+    const daysTotal = isNow ? new Date().getDate() : new Date(month.y, month.m + 1, 0).getDate();
+    const hasHistory = entries[0].date < monthKey(month.y, month.m) + '-01';
+    const diff = list.length - inMonth(prevMonth).length;
+
+    const rows = [
+      ['Utraceno', priced.length ? money(total) : 'bez cen', priced.length
+        ? [`průměrně ${money(round2(total / priced.length))} za kus`, noPrice ? `${noPrice}× cena chybí` : null].filter(Boolean).join(', ')
+        : 'u žádného není cena'],
+      [Words.say('Dny s\u00a0{monsterem}', kindOf(list)), `${days} z ${daysTotal}`, null],
+      hasHistory && [`Oproti ${MONTHS_IN[prevMonth.m]}`,
+        diff === 0 ? 'stejně' : `${diff > 0 ? '+' : '−'}${Math.abs(diff)}`, isNow ? 'měsíc ještě neskončil' : null],
+    ].filter(Boolean);
+
+    return [
+      hero,
+      h('dl', { class: 'facts' }, rows.map(([label, value, note]) => h('div', {}, h('dt', {}, label), h('dd', {}, h('span', {}, value), note && h('small', {}, note))))),
+      duelOf(isNow, list, ranking),
+    ].filter(Boolean);
+  }
+
+  // Přetahovaná značek, když se v měsíci pilo obojí. Jeden dílek = jeden kus, z každé strany stojí ta nejpitější.
+  function duelOf(isNow, list, ranking) {
+    const bulls = list.filter(isBull).length, claws = list.length - bulls, by = Math.abs(claws - bulls);
+    if (!bulls || !claws) return null;
+    const best = brand => flavor(ranking.find(([id]) => flavor(id).brand === brand)[0]);
+    const who = claws > bulls ? 'Monster' : 'Red\u00a0Bull', lead = `o\u00a0${by} ${plural(by, 'kus', 'kusy', 'kusů')}`;
+    const say = !by ? (isNow ? 'Zatím je to nerozhodně.' : 'Skončilo to remízou.') : isNow ? `${who} vede ${lead}.` : `Vyhrál ${who} ${lead}.`;
+    return h('section', { class: 'duel', 'aria-label': 'Monster proti Red Bullu' },
+      can(best('monster')),
+      h('p', {}, h('b', {}, String(claws)), ' Monster'),
+      h('p', {}, 'Red\u00a0Bull ', h('b', {}, String(bulls))),
+      list.length <= 24
+        ? h('span', { class: 'segments', 'aria-hidden': 'true' }, list.map((_, i) => h('i', { class: i < claws ? 'on' : 'on bull' })))
+        : h('span', { class: 'segments whole', 'aria-hidden': 'true', style: `--part:${claws / list.length}` }),
+      h('small', {}, say),
+      can(best('redbull')),
+    );
+  }
+
+  // Žebříček příchutí měsíce. Jeden dílek = jeden kus jako v grafu roku, nejpitější má plnou řadu.
+  function lineupOf(month, list, ranking) {
+    const top = ranking.length ? ranking[0][1] : 1;
+    return [
+      h('header', {}, h('h2', {}, `Co se pilo v ${MONTHS_IN[month.m]}`), h('span', {}, `${ranking.length} ${plural(ranking.length, 'příchuť', 'příchutě', 'příchutí')}`)),
+      h('ul', {}, ranking.map(([id, n]) => {
+        const f = flavor(id);
+        return h('li', {}, h('button', { type: 'button', class: 'sip', style: `--tone:${f.tone}`, onclick: () => openTaste(id) },
+          can(f),
+          h('b', {}, f.name),
+          h('strong', {}, `${n}×`),
+          // hodně kusů by udělalo moc tenké dílky, pak je z nich jeden pruh
+          top <= 24 ? segments(n, top) : h('span', { class: 'segments whole', 'aria-hidden': 'true', style: `--part:${n / top}` }),
+          h('small', {}, whenDrunk(id, list)),
+        ));
+      })),
+    ];
+  }
+
+  // Kdy se příchuť v měsíci pila: úplně poprvé, vyjmenované dny, nebo při víc dnech jen ten poslední
+  function whenDrunk(id, list) {
+    const days = [...new Set(list.filter(e => e.flavorId === id).map(e => e.date))], last = fmtDate.format(dateOf(days[days.length - 1]));
+    if (entries.find(e => e.flavorId === id).date === days[0]) return [h('em', {}, 'Poprvé'), ` ${fmtDate.format(dateOf(days[0]))}`];
+    if (days.length > 3) return `Naposledy ${last}`;
+    const before = days.slice(0, -1).map(d => `${Number(d.slice(8))}.`);
+    return before.length ? `${before.join(', ')} a\u00a0${last}` : last;
+  }
+
+
+  function yearOf(month) {
+    const { y } = month;
+    const months = MONTHS.map((name, m) => { const list = inMonth({ y, m }); return { m, name, list, n: list.length, bulls: list.filter(isBull).length, spent: sum(list) }; });
+    const max = Math.max(...months.map(x => x.n), 1);
+    const all = months.flatMap(x => x.list), n = all.length, bulls = all.filter(isBull).length, both = bulls > 0 && bulls < n;
+    const spent = round2(months.reduce((s, x) => s + x.spent, 0));
+    // Jeden dílek sloupce = jeden kus. Když by dílky byly moc tenké, sloupec je plný. Red Bully jsou nahoře modře.
+    const step = Math.min(10, 96 / max);
+
+    return [
+      h('div', { class: 'year-head' },
+        h('h2', {}, `Rok ${y}`),
+        h('p', {}, `${n} ${drinks(all)}${spent ? `, ${money(spent)}` : ''}`),
+        both && h('p', { class: 'legend' }, h('span', {}, h('i'), `Monster ${n - bulls}×`), h('span', {}, h('i', { class: 'bull' }), `Red\u00a0Bull ${bulls}×`))),
+      h('div', { class: 'bars' + (step < 4 ? ' solid' : '') + (both ? ' both' : ''), style: `--step:${step.toFixed(2)}px` }, months.map(x => h('button', {
+        type: 'button',
+        class: x.m === month.m ? 'on' : null,
+        'aria-pressed': String(x.m === month.m),
+        'aria-label': `${capital(x.name)}: ${x.n} ${drinks(x.list)}${x.bulls && x.bulls < x.n ? ` (Monster ${x.n - x.bulls}×, Red Bull ${x.bulls}×)` : ''}${x.spent ? `, ${money(x.spent)}` : ''}`,
+        onclick: () => { go({ y, m: x.m }, { softly: onPhone.matches }); $('year').querySelectorAll('.bars button')[x.m].focus({ preventScroll: true }); },
+      },
+        h('span', { class: 'plot' }, x.n > 0 && [h('span', { class: 'val' }, String(x.n)), x.bulls > 0 && h('span', { class: 'bar bull', style: `--n:${x.bulls}` }), x.n > x.bulls && h('span', { class: 'bar', style: `--n:${x.n - x.bulls}` })]),
+        h('span', { class: 'lab' }, MONTHS_SHORT[x.m]),
+        x.n > 0 && h('span', { class: 'tip' }, h('b', {}, `${x.n} ${drinks(x.list)}`), h('span', {}, x.spent ? money(x.spent) : 'bez ceny')),
+      ))),
+    ];
+  }
+
+  // ---------- Postup ----------
+
+  let prog = null;
+  // Do sbírky patří příchutě z lednice. Co si člověk skryje, protože to u nás není, mu ve sbírce nechybí.
+  // Zahraniční do ní nepatří, ty mají vlastní polici.
+  const collectable = f => !f.custom && !f.from && (!f.hidden || entries.some(e => e.flavorId === f.id));
+  const plus = n => `+${n}\u00a0XP`;
+
+  const SIGNS = {
+    can: 'M9 3h6l1.500 3v13L15 21H9l-1.500-2V6z', cans: 'M4 6h5l1 2v11l-1 2H4l-1-2V8zM15 3h5l1 2v11l-1 2h-5l-1-2V5z',
+    star: 'M12 3l2.700 5.800 6.300.8-4.600 4.300 1.200 6.300L12 17.100 6.400 20.200l1.200-6.300L3 9.600l6.300-.8z', check: 'M4.500 12.500l5 5 10-11',
+    drop: 'M12 3c4 5 6 7.800 6 11a6 6 0 0 1-12 0c0-3.200 2-6 6-11z', moon: 'M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z',
+    sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400',
+    heart: 'M12 20C5 15 3 11.500 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500c0 3-2 6.500-9 11.500z', cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+    percent: 'M18.500 5.500l-13 13M7.500 5a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM16.500 14a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
+    coin: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM10 8v8M14.500 8L10 12.200 14.500 16', plus: 'M12 4v16M4 12h16', scale: 'M12 4v16M8 20h8M4 7h16M6 7l-3 7h6zM18 7l-3 7h6z',
+    box: 'M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10', car: 'M3.500 17v-4l2.500-6h12l2.500 6v4zM4 13h16M7 17v2.500M17 17v2.500', cup: 'M5 9.500h11V15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3.500v3M12.500 3.500v3',
+    leaf: 'M5 19C5 9 11 5 20 4c0 9-4 15-12 15-1.500 0-3 0-3 0zM5 19l8-8', flag: 'M6 21V4h12l-3 4 3 4H6', bar: 'M6 3.500h12v17H6zM6 9.200h12M6 14.800h12M12 3.500v17', gem: 'M7 4.500h10l4 5L12 20 3 9.500zM3 9.500h18M9 9.500L12 20l3-10.500',
+    wings: 'M12 9v8M12 11C10.500 6.500 7 4.500 2.500 5c.300 3.200 1.500 5 3.500 5.800-.900.300-1.700.400-2.500.300.700 2.400 2.500 3.600 4.800 3.600-.500.500-1 .800-1.700 1 1.900 1 3.900.700 5.400-.700M12 11c1.500-4.500 5-6.500 9.500-6-.300 3.200-1.500 5-3.500 5.800.900.300 1.700.400 2.500.300-.700 2.400-2.500 3.600-4.800 3.600.500.500 1 .800 1.700 1-1.900 1-3.900.700-5.400-.700',
+    swap: 'M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4', feather: 'M4 20l5-5M19.500 4.500c-6-1-12 3-12 9.500v2.500H10c6.500 0 10.500-6 9.500-12zM9 15l7-7M12.500 11.500V8M11 13h4',
+    brush: 'M19.500 4.500L11 13M19.500 4.500c-4 0-8 3.500-10.500 7l3.500 3.500c3.500-2.500 7-6.500 7-10.500zM9 12c-2.500 0-3.500 1.500-3.700 3.500-.100 1.500-.800 2.700-2 3.300 3.500 1.200 8.200.700 9.200-3.800',
+    broken: 'M12 20C5 15 3 11.500 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500c0 3-2 6.500-9 11.500zM12 7l-2.500 3.500 4 2-2 3.500', home: 'M3.500 11.500L12 4l8.500 7.500M6 9.800V20h12V9.800M10 20v-5.500h4V20',
+    case: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c4 5 4 13 0 18M12 3c-4 5-4 13 0 18',
+  };
+  const svg = code => { const t = document.createElement('template'); t.innerHTML = code; return t.content.firstChild; };
+
+  // Víčko: splněné je kovové, u nesplněného obruč ukazuje, kolik zbývá.
+  const lid = b => h('span', { class: 'lid' + (b.done ? ' done' : '') + (b.secret ? ' secret' : ''), style: `--c:${b.tone};--part:${Math.round(b.have / b.goal * 100)}` },
+    SIGNS[b.sign] ? svg(`<svg viewBox="0 0 24 24"><path d="${SIGNS[b.sign]}"/></svg>`) : h('b', { class: b.sign.length > 2 ? 'long' : null }, b.sign));
+
+  // Plechovka, která se plní podle toho, kolik chybí do dalšího levelu.
+  let tanks = 0;
+  function tank(part) {
+    const id = `tank-${++tanks}`, shape = 'M20 4H80C83 4 83 9 81 11 84 22 96 24 96 38V224C96 236 84 238 80 246H20C16 238 4 236 4 224V38C4 24 16 22 19 11 17 9 17 4 20 4Z';
+    return svg(`<svg class="tank" viewBox="0 0 100 250" aria-hidden="true"><defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs>
+      <path class="glass" d="${shape}"/><g clip-path="url(#${id})"><g style="transform:translateY(${Math.round(240 - 212 * part)}px)"><path class="wave back" d="M-100 4q25-9 50 0t50 0 50 0 50 0 50 0V260H-100Z"/><path class="wave" d="M-100 4q25 9 50 0t50 0 50 0 50 0 50 0V260H-100Z"/></g><path class="shine" d="M14 40V220"/></g><path class="rim" d="${shape}"/><path class="rim" d="M19 11H81"/></svg>`);
+  }
+
+  const segments = (have, goal) => h('span', { class: 'segments', 'aria-hidden': 'true' }, Array.from({ length: goal }, (_, i) => h('i', { class: i < have ? 'on' : null })));
+  const wanted = c => `${c.have} z\u00a0${c.goal}${c.unit ? ` ${c.unit}` : ''}`;
+
+  const progressOf = list => Progress.of(list, allFlavors().map(f => ({ id: f.id, group: f.group, brand: f.brand, official: collectable(f), from: f.from })), todayKey(), talk());
+  // Víčka za Red Bully jsou vidět, jen když je zapnutý. Získaná zůstávají vždycky.
+  const shownBadges = () => prog.badges.filter(b => b.brand !== 'redbull' || b.done || bullsOn());
+
+  function renderProgress() {
+    prog = progressOf(entries);
+    const part = prog.into / prog.need;
+
+    // živé ikony ve spodní liště: dnešní datum, level a kus cesty k dalšímu
+    $('dock-day').textContent = new Date().getDate();
+    $('dock-level').textContent = prog.level;
+    $('dock-arc').style.strokeDasharray = `${Math.round(part * 100)} 100`;
+    $('tab-progress').setAttribute('aria-label', `Postup, level ${prog.level}`);
+
+    const now = new Date(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
+    const badges = shownBadges(), known = badges.filter(b => !b.secret), done = known.filter(b => b.done).length;
+    const found = badges.filter(b => b.secret && b.done), hidden = badges.filter(b => b.secret && !b.done);
+    const pieces = allFlavors().filter(collectable), flavors = pieces.filter(f => f.brand !== 'redbull'), on = bullsOn();
+    // vypnutý Red Bull ukáže už jen ty ochutnané
+    const bulls = pieces.filter(f => f.brand === 'redbull' && (on || prog.byFlavor.has(f.id)));
+    const piece = f => {
+      const have = prog.byFlavor.get(f.id);
+      return h('button', { type: 'button', class: have ? 'have' : null, style: `--tone:${f.tone}`, 'aria-label': `${f.name}: ${have ? `${have.n}×` : 'zatím neochutnaná'}`, onclick: () => openTaste(f.id) }, can(f));
+    };
+    const abroad = allFlavors().filter(f => f.from), tasted = abroad.filter(f => prog.byFlavor.has(f.id));
+    $('progress').replaceChildren(h('div', { class: 'col' },
+      h('section', { class: 'level' },
+        tank(part),
+        h('div', {},
+          h('h1', {}, `Level ${prog.level}`),
+          h('p', { class: 'title' }, prog.name),
+          h('p', {}, `${prog.into} z\u00a0${prog.need}\u00a0XP`),
+          h('p', {}, `Další: ${Progress.nameOf(prog.level + 1)}`))),
+
+      h('section', { class: 'challenges' },
+        h('header', {}, h('h2', {}, `Výzvy na ${MONTHS[now.getMonth()]}`), h('span', {}, days ? `ještě ${days} ${plural(days, 'den', 'dny', 'dní')}` : 'poslední den')),
+        h('ul', {}, prog.challenges.map(c => h('li', { class: c.done ? 'done' : null },
+          h('div', {}, h('b', {}, c.title), h('span', { class: 'xp' }, c.done ? 'Splněno' : plus(c.xp))),
+          h('p', {}, c.text),
+          h('div', { class: 'state' }, segments(c.have, c.goal), h('small', {}, wanted(c)))))))),
+
+      h('div', { class: 'col' }, h('section', { class: 'album' },
+        h('header', {}, h('h2', {}, bulls.length ? 'Sbírka Monsterů' : 'Sbírka příchutí'), h('span', {}, `${prog.collected} z\u00a0${prog.total}`)),
+        h('div', { class: 'album-shelf' }, flavors.map(piece))),
+
+      bulls.length > 0 && h('section', { class: 'album' },
+        h('header', {}, h('h2', {}, 'Sbírka Red\u00a0Bullů'), h('span', {}, on ? `${prog.bulls.collected} z\u00a0${prog.bulls.total}` : `${bulls.length} ${plural(bulls.length, 'příchuť', 'příchutě', 'příchutí')}`)),
+        h('div', { class: 'album-shelf' }, bulls.map(piece))),
+
+      // o zahraničních se tu neví, dokud první nedorazí
+      tasted.length > 0 && h('section', { class: 'album' },
+        h('header', {}, h('h2', {}, 'Dovezeno ze světa'), h('span', {}, `${tasted.length} z\u00a0${abroad.length}`)),
+        h('div', { class: 'album-shelf' }, tasted.map(piece))),
+
+      h('section', { class: 'badges' },
+        h('header', {}, h('h2', {}, 'Víčka'), h('span', {}, `${done} z\u00a0${known.length}${found.length ? ` a\u00a0${found.length} ${plural(found.length, 'tajné', 'tajná', 'tajných')}` : ''}`)),
+        h('ul', {}, [...found, ...known.sort((a, b) => b.done - a.done || b.have / b.goal - a.have / a.goal)].map(b => h('li', {}, h('button', { type: 'button', class: b.done ? 'done' : null, onclick: () => openBadge(b) }, lid(b), h('span', {}, b.name), h('small', {}, b.done ? plus(b.xp) : wanted(b))))),
+          hidden.length > 0 && h('li', {}, h('button', { type: 'button', onclick: () => openSecrets(hidden) }, lid(MYSTERY), h('span', {}, 'Tajná víčka'), h('small', {}, `zbývá ${hidden.length}`))))),
+
+      h('details', { class: 'rules' }, h('summary', {}, 'Za co jsou XP'),
+        h('dl', {}, [
+          [Words.say('Zapsaný {monster}', talk()), `${plus(Progress.XP.entry)}, nejvýš za ${Progress.XP.perDay} denně`],
+          ['První ochutnání příchutě', plus(Progress.XP.taste)],
+          ['Zapsaná cena', plus(Progress.XP.price)],
+          ['Každý celý týden pauzy', plus(Progress.XP.dryWeek)],
+          ['Splněná výzva', plus(Progress.CHALLENGE_XP)],
+          ['Víčko', 'podle obtížnosti'],
+        ].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))))),
+    );
+  }
+
+  function showInfo(title, body, addId) {
+    $('info-title').textContent = title;
+    $('info-body').replaceChildren(...body);
+    $('info-foot').hidden = !addId;
+    $('info-add').onclick = () => { $('info-dialog').close(); openAdd({ flavorId: addId }); };
+    showDialog('info-dialog');
+  }
+  function openTaste(id) {
+    const f = flavor(id), have = prog.byFlavor.get(id);
+    const prices = entries.filter(e => e.flavorId === id && e.price !== null).map(e => e.price);
+    const rows = have ? [
+      f.from && ['Odkud', f.from],
+      f.taste && ['Příchuť', f.taste],
+      ['Vypito celkem', `${have.n}×`],
+      ['Poprvé', fmtDayYear.format(dateOf(have.first))],
+      have.n > 1 && ['Naposledy', fmtDayYear.format(dateOf(have.last))],
+      prices.length && ['Průměrná cena', money(round2(prices.reduce((a, b) => a + b, 0) / prices.length))],
+    ].filter(Boolean) : [];
+    showInfo(f.name, [h('div', { class: 'info-can' + (have ? '' : ' missing'), style: `--tone:${f.tone}` }, can(f)),
+      have ? h('dl', {}, rows.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))) : h('div', {}, f.taste && h('p', {}, h('b', {}, capital(f.taste))), h('p', {}, `Tuhle ve sbírce ještě nemáš. Za první ochutnání je ${plus(Progress.XP.taste)}.`))], f.missing ? null : id);
+  }
+  function openBadge(b) {
+    showInfo(b.name, [lid(b), h('div', {}, h('p', {}, b.text), b.done ? h('p', { class: 'ok' }, `${b.secret ? 'Tajné víčko' : 'Hotovo'}, ${plus(b.xp)}`) : [segments(b.goal > 14 ? Math.floor(b.have / b.goal * 10) : b.have, b.goal > 14 ? 10 : b.goal), h('p', {}, `${wanted(b)}, odměna ${plus(b.xp)}`)])]);
+  }
+
+  // Tajná víčka se neprozradí, jen napoví. Při každém otevření je nápověda k jinému.
+  const MYSTERY = { secret: true, sign: '?', tone: '#8b979d', have: 0, goal: 1 };
+  let hint = 0;
+  function openSecrets(hidden) {
+    const b = hidden[hint++ % hidden.length];
+    showInfo('Tajná víčka', [lid(MYSTERY), h('div', {},
+      h('p', {}, `${plural(hidden.length, 'Zbývá', 'Zbývají', 'Zbývá')} ${hidden.length}. Každé se odemkne samo, až na něj narazíš.`),
+      h('p', { class: 'hint' }, h('b', {}, 'Nápověda'), b.hint))]);
+  }
+
+  // Odměny, které už člověk viděl. Nové se oslaví jednou, při prvním spuštění se jen potichu zapamatují.
+  const SEEN_KEY = 'monster-zapisnik-odmeny';
+  let seen = null;
+  try { seen = JSON.parse(recall(SEEN_KEY)); } catch { /* začne se znovu */ }
+  function takeRewards() {
+    const had = seen;
+    seen = { level: prog.level, ids: [...prog.badges.filter(b => b.done).map(b => b.id), ...prog.doneChallenges] };
+    remember(SEEN_KEY, JSON.stringify(seen));
+    if (!Array.isArray(had?.ids)) return null;
+    const badges = prog.badges.filter(b => b.done && !had.ids.includes(b.id)).sort((a, b) => Boolean(b.secret) - Boolean(a.secret));
+    const challenges = prog.challenges.filter(c => c.done && !had.ids.includes(c.key));
+    const level = prog.level > had.level;
+    return badges.length || challenges.length || level ? { badges, challenges, level } : null;
+  }
+
+  const rewardFizz = Fizz($('reward-fizz'), isCalm);
+  let afterReward = null;
+  function showReward({ badges, challenges, level }, then = null) {
+    afterReward = then;
+    $('reward-show').replaceChildren(...(level ? [h('div', { class: 'reward-tank' }, tank(prog.into / prog.need), h('b', {}, String(prog.level)))] : []),
+      ...(badges.length ? [h('div', { class: 'reward-lids' }, badges.slice(0, 3).map(lid))] : []),
+      ...(!level && !badges.length ? [h('div', { class: 'reward-lids' }, lid({ done: true, tone: '#a5dc1e', sign: 'check', have: 1, goal: 1 }))] : []));
+    const secrets = badges.filter(b => b.secret).length;
+    $('reward-title').textContent = secrets ? plural(secrets, 'Tajné víčko!', 'Tajná víčka!', 'Tajná víčka!') : level ? `Level ${prog.level}: ${prog.name}` : badges.length ? plural(badges.length, 'Nové víčko', 'Nová víčka', 'Nová víčka') : plural(challenges.length, 'Splněná výzva', 'Splněné výzvy', 'Splněné výzvy');
+    $('reward-list').replaceChildren(...[...badges.map(b => [b.secret ? 'Tajné víčko' : 'Víčko', b.name, b.xp]), ...(secrets && level ? [[`Level ${prog.level}`, prog.name]] : []), ...challenges.map(c => ['Výzva', c.title, c.xp])].map(([kind, name, xp]) => h('li', {}, h('small', {}, kind), h('b', {}, name), xp && h('span', { class: 'xp' }, plus(xp)))));
+    showDialog('reward-dialog');
+    rewardFizz.tint(badges[0]?.tone || '#a5dc1e');
+    rewardFizz.start();
+    setTimeout(() => { const box = $('reward-show').getBoundingClientRect(); rewardFizz.spray(box.left + box.width / 2, box.top + box.height * .4); }, 420);
+  }
+  $('reward-dialog').addEventListener('close', () => { rewardFizz.stop(); const then = afterReward; afterReward = null; then?.(); });
+  // Něco se splní i samo, třeba pauza. To se oslaví při otevření appky.
+  function greetRewards() {
+    if (openDialogs().length) return;
+    const got = takeRewards();
+    if (got) showReward(got);
+  }
+
+  // Stránky ve spodní liště. Kalendář je základ, z ostatních na něj vrátí tlačítko nebo gesto zpět.
+  const NEWS_KEY = 'monster-zapisnik-postup';
+  const PAGES = ['home', 'progress', 'stats', 'settings'];
+  const pageNow = () => document.body.dataset.page;
+  // Zvýraznění se přelije jako kapka: přední okraj vyrazí, zadní ho dohání a po dojezdu se kapka o kousek
+  // zmáčkne. Okraje jezdí každý zvlášť a nikdy nepřestřelí cíl, takže z lišty nemůže vyletět.
+  // from a to = okraje { l, r }, from.n = šířka v klidu. Vrací kroky { l, r, n, thin } (thin = zúžení na výšku) a délku.
+  function pourSteps(from, to) {
+    const wide = to.r - to.l, way = (to.l + to.r - from.l - from.r) / 2;
+    const far = Math.min(5, Math.abs(way) / wide), run = .8, pull = .2 + far * .06, lag = run * pull / (pull + 1.8 * far);
+    const ease = t => { const u = 1 - (1 - Math.min(1, Math.max(0, t))) ** 1.7; return u * u * (3 - 2 * u); };
+    const mix = (a, b, t) => a + (b - a) * t, steps = [];
+    for (let i = 0; i <= 30; i++) {
+      const t = i / 30, head = ease(t / (run - lag)), tail = ease((t - lag) / (run - lag));
+      const squash = t > run - .12 ? Math.sin((t - run + .12) / (1.12 - run) * Math.PI) * wide * .07 : 0;
+      const l = mix(from.l, to.l, way > 0 ? tail : head) + (way > 0 ? squash : 0);
+      const r = mix(from.r, to.r, way > 0 ? head : tail) - (way > 0 ? 0 : squash);
+      const n = mix(from.n, wide, ease(t / run));
+      steps.push({ l, r, n, thin: Math.max(.84, 1 - ((r - l) / n - 1) * .3) });
+    }
+    return { steps, time: 420 + far * 30 };
+  }
+  function pourPill(tab) {
+    const pill = $('dock-pill'), wide = pill.offsetWidth;
+    if (!wide || isCalm()) return;
+    // vychází se z místa, kde je kapka právě teď, i když ještě dobíhá
+    const now = new DOMMatrixReadOnly(getComputedStyle(pill).transform);
+    const from = { l: now.e, r: now.e + wide * now.a, n: wide }, to = tab.offsetLeft - pill.offsetLeft;
+    if (Math.abs(to + wide / 2 - (from.l + from.r) / 2) < 1) return;
+    pill.getAnimations().forEach(a => a.cancel());
+    const { steps, time } = pourSteps(from, { l: to, r: to + wide });
+    pill.animate(steps.map(({ l, r, thin }) => ({ transform: `translateX(${l.toFixed(2)}px) scale(${((r - l) / wide).toFixed(4)}, ${thin.toFixed(4)})` })), { duration: time });
+  }
+  function showPage(page) {
+    if (!PAGES.includes(page)) page = 'home';
+    if (page !== pageNow()) pourPill($(`tab-${page}`));
+    document.body.dataset.page = page;
+    $('board').hidden = page === 'progress' || page === 'settings';
+    $('progress').hidden = page !== 'progress';
+    $('settings').hidden = page !== 'settings';
+    PAGES.forEach(p => (p === page ? $(`tab-${p}`).setAttribute('aria-current', 'page') : $(`tab-${p}`).removeAttribute('aria-current')));
+    if (page === 'progress') remember(NEWS_KEY, 'ano');
+    $('tab-progress').classList.toggle('news', !recall(NEWS_KEY));
+    if (page === 'settings') { $('import-error').textContent = ''; $('import').value = ''; renderSettings(); }
+    // druhý pohled mohl být ještě u minulého měsíce
+    if (prog) { pager().show(view); finishLater(500); }
+    scrollTo(0, 0);
+  }
+  let ownBack = false;
+  function openPage(page) {
+    if (page === pageNow()) { scrollTo({ top: 0, behavior: isCalm() ? 'auto' : 'smooth' }); return; }
+    if (page === 'home') {
+      if (history.state?.page) { ownBack = true; history.back(); } else showPage(page);
+      return;
+    }
+    if (history.state?.page) history.replaceState({ page }, ''); else history.pushState({ page }, '');
+    showPage(page);
+  }
+  addEventListener('popstate', () => {
+    // na iPhonu gesto zpět okno samo nezavře
+    if (!ownBack) openDialogs().forEach(d => d.close());
+    ownBack = false;
+    showPage(history.state?.page);
+  });
+  PAGES.forEach(page => $(`tab-${page}`).addEventListener('click', () => openPage(page)));
+
+  // ---------- Silvestr: Wrapped a nový rok ----------
+
+  // Wrapped je k vidění jen na konci roku: na Silvestra a pak ještě do tohohle dne v lednu.
+  const WRAPPED_UNTIL = 7;
+  // Rok, který má zrovna Wrapped. Mimo konec roku null.
+  const wrappedYear = () => {
+    const now = new Date();
+    return isEve() || (now.getMonth() === 0 && now.getDate() <= WRAPPED_UNTIL) ? openYear() - 1 : null;
+  };
+
+  const wrapped = Wrapped({
+    h, can, flavor, money, drinks, kindOf, isBull, plural, round2, dateOf, isCalm, swipe, MONTHS,
+    dialog: $('wrapped-dialog'), open: () => showDialog('wrapped-dialog'),
+  });
+  function playWrapped(year) {
+    const next = year + 1;
+    wrapped.play(entries, year, {
+      live: isEve() && next === openYear(),
+      next: next === openYear() && monthKey(view.y, view.m) < monthKey(next, 0) ? { label: `Otevřít rok ${next}`, run: () => { openPage('home'); go({ y: next, m: 0 }); } } : null,
+    });
+  }
+
+  // Kartička u kalendáře, kterou se Wrapped pouští.
+  function renderGate() {
+    const year = wrappedYear();
+    $('gate').hidden = !year || !hasYear(year);
+    if ($('gate').hidden) return;
+    const top = rankingOf(entries.filter(e => e.date.startsWith(`${year}-`))).slice(0, 5);
+    $('gate').replaceChildren(h('button', { type: 'button', class: 'gate-card', onclick: () => playWrapped(year) },
+      h('b', {}, `Wrapped ${year}`),
+      h('span', {}, `Tvůj rok v\u00a0plechovkách.\nJen do\u00a0${WRAPPED_UNTIL}.\u00a0ledna!`),
+      h('span', { class: 'peek', 'aria-hidden': 'true' }, top.map(([id]) => can(flavor(id)))),
+    ));
+  }
+
+  // Oslava odemčení. Ukáže se jednou za rok: na Silvestra, nebo při prvním otevření začátkem ledna.
+  const YEAR_KEY = 'monster-zapisnik-rok';
+  const unlockFizz = Fizz($('unlock-fizz'), isCalm);
+  let celebrated = Number(recall(YEAR_KEY)) || 0;
+  let burst = 0;
+  function celebrate() {
+    const year = openYear();
+    if (!wrappedYear() || celebrated >= year || openDialogs().length) return;
+    if (!entries.some(e => Number(e.date.slice(0, 4)) < year)) return;
+    celebrated = year;
+    remember(YEAR_KEY, String(year));
+
+    const before = String(year - 1), after = String(year);
+    $('unlock-year').replaceChildren(...[...after].map((digit, i) => (digit === before[i]
+      ? h('span', {}, digit)
+      : h('span', { class: 'roll' }, h('i', {}, before[i]), h('i', {}, digit)))));
+    $('unlock-title').textContent = `Rok ${year} je odemčený`;
+    const ready = hasYear(year - 1);
+    $('unlock-text').textContent = ready ? `A z roku ${year - 1} je hotový Wrapped.` : 'Kalendář na celý nový rok je připravený.';
+    $('unlock-quip').textContent = Quips.unlock;
+    $('unlock-wrapped').hidden = !ready;
+    $('unlock-wrapped').textContent = `Přehrát Wrapped ${year - 1}`;
+    $('unlock-open').textContent = `Otevřít rok ${year}`;
+    $('unlock-open').classList.toggle('go', !ready);
+    showDialog('unlock-dialog');
+    unlockFizz.tint('#a5dc1e');
+    unlockFizz.start();
+    burst = setTimeout(() => {
+      const box = $('unlock-year').getBoundingClientRect();
+      for (const x of [.2, .5, .85]) unlockFizz.spray(box.left + box.width * x, box.top + box.height * .35);
+    }, 1500);
+  }
+  $('unlock-dialog').addEventListener('close', () => { clearTimeout(burst); unlockFizz.stop(); });
+  $('unlock-wrapped').addEventListener('click', () => { $('unlock-dialog').close(); playWrapped(openYear() - 1); });
+  $('unlock-open').addEventListener('click', () => {
+    $('unlock-dialog').close();
+    openPage('home');
+    const now = monthOf(todayKey());
+    go(now.y === openYear() ? now : { y: openYear(), m: 0 });
+  });
+
+  // ---------- Zápis monsteru ----------
+
+  let draft = null;
+  let shelfFilter = 'all';
+  const fizz = Fizz($('fizz'), isCalm);
+  const TABS = { all: 'Vše', recent: 'Naposledy', own: 'Moje', classic: 'Klasika', ultra: 'Ultra', juiced: 'Juiced', redbull: 'Red\u00a0Bull', older: 'Starší', world: 'Svět' };
+  // zkratka země na plechovce, která se u nás neprodává
+  const COUNTRY = { USA: 'USA', Polsko: 'PL', Německo: 'DE', Británie: 'UK', Japonsko: 'JP', Brazílie: 'BR' };
+  delete TABS.recent; // naposledy pité jsou vždycky nahoře, vlastní záložku nepotřebují
+
+  function openAdd({ date = todayKey(), entry = null, flavorId = null } = {}) {
+    draft = entry
+      ? { id: entry.id, date: entry.date, flavorId: entry.flavorId, createdAt: entry.createdAt }
+      : { id: null, date, flavorId, createdAt: null };
+    $('add-title').textContent = entry ? 'Upravit záznam' : 'Který to byl?';
+    $('price').value = entry && entry.price !== null ? String(entry.price).replace('.', ',') : '';
+    $('price-error').textContent = '';
+    shelfFilter = 'all';
+    setDraftDate(draft.date);
+    endTabPour();
+    renderShelves();
+    pick(draft.flavorId, false);
+    showDialog('add-dialog');
+    fitTabs();
+    fizz.start();
+    $('shelves').scrollTop = 0;
+    $('tabs').scrollLeft = 0;
+    if (draft.flavorId) $('shelves').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' });
+  }
+  $('add-dialog').addEventListener('close', () => { fizz.stop(); $('show').classList.remove('opened'); });
+  addEventListener('resize', () => { fizz.resize(); unlockFizz.resize(); });
+
+  function setDraftDate(key) {
+    draft.date = key;
+    const today = todayKey();
+    const text = (key.slice(0, 4) === today.slice(0, 4) ? fmtDay : fmtDayYear).format(dateOf(key));
+    $('add-date').value = key;
+    $('add-date').max = today;
+    $('add-date-text').textContent = key === today ? `Dnes, ${text}` : capital(text);
+    renderGain();
+  }
+
+  // Kolik XP za zápis bude. U úprav se nic neslibuje a tajné víčko se neprozradí, jen naznačí.
+  function renderGain() {
+    const id = draft.flavorId;
+    const isNew = id && !entries.some(e => e.flavorId === id);
+    const xp = (isNew ? Progress.XP.taste : 0) + (entries.filter(e => e.date === draft.date).length < Progress.XP.perDay ? Progress.XP.entry : 0);
+    const surprise = id && !draft.id && ((isNew && flavor(id).from) || talk() === 'mix') && progressOf([...entries, { id: 'zkouska', date: draft.date, flavorId: id, price: null, createdAt: Date.now() }]).badges.some((b, i) => b.secret && b.done && !prog.badges[i].done);
+    const more = surprise ? '… a\u00a0ještě\u00a0něco' : '';
+    $('gain').textContent = !id || draft.id ? '' : isNew ? `První ochutnání, ${plus(xp)}${more}` : xp ? plus(xp) + more : 'Za třetí a další v\u00a0jeden den XP nejsou.';
+  }
+
+  // Záložky polic. Tlačítka zůstávají stejná, mění se jen to, které je vybrané, ať se má bublinka odkud přelít.
+  let tabKeys = '';
+  function renderTabs(keys) {
+    if (keys.join() !== tabKeys) {
+      tabKeys = keys.join();
+      endTabPour();
+      $('tabs').classList.toggle('many', keys.length > 6);
+      $('tabs').replaceChildren(...keys.map(key => h('button', { type: 'button', 'data-key': key, onclick: () => openShelf(key) }, h('span', {}, TABS[key]))));
+      fitTabs();
+    }
+    [...$('tabs').children].forEach(b => b.dataset.key && b.setAttribute('aria-pressed', String(b.dataset.key === shelfFilter)));
+  }
+  // Když se záložky nevejdou, jede se do strany a u kraje se ztrácejí, ať je poznat, že tam ještě něco je.
+  function fitTabs() {
+    const tabs = $('tabs');
+    if (!tabs.offsetWidth) return;
+    tabs.classList.remove('over');
+    tabs.classList.toggle('over', tabs.scrollWidth > tabs.clientWidth + 1);
+  }
+  addEventListener('resize', fitTabs);
+  function openShelf(key) {
+    const picked = () => $('tabs').querySelector('[aria-pressed="true"]'), was = picked();
+    shelfFilter = key;
+    renderShelves();
+    $('shelves').scrollTop = 0;
+    pourTab(was, picked());
+    picked().scrollIntoView({ block: 'nearest', inline: 'center', behavior: isCalm() ? 'auto' : 'smooth' });
+  }
+
+  // Bílá bublinka se mezi záložkami přelévá stejně jako zvýraznění ve spodní liště. Názvy jsou ale různě dlouhé a písmo
+  // v ní je tmavé, proto se nenatahuje: jsou to dvě okna v sobě, vnější drží levý okraj a vnitřní pravý, a v nich leží
+  // druhá, tmavá vrstva názvů, která stojí na místě. V klidu nic z toho není, svítí samo vybrané tlačítko.
+  let tabPour = null;
+  function endTabPour() {
+    tabPour?.box.remove();
+    tabPour = null;
+    $('tabs').classList.remove('pouring');
+  }
+  function pourTab(was, tab) {
+    const tabs = $('tabs');
+    if (was === tab || isCalm() || !tab.offsetWidth) return;
+    const zero = tabs.getBoundingClientRect().left + tabs.clientLeft - tabs.scrollLeft;
+    // okraje na celých pixelech displeje, tak je kreslí i samo tlačítko
+    const snap = x => Math.round(x * devicePixelRatio) / devicePixelRatio;
+    const at = el => { const q = el.getBoundingClientRect(), l = snap(q.left), r = snap(q.right); return { l: l - zero, r: r - zero, n: r - l }; };
+    let from = at(was);
+    if (tabPour) {
+      // další klepnutí uprostřed pohybu: pokračuje se odtamtud, kde bublinka právě je
+      const { steps, time, moves } = tabPour, k = Math.min(1, (moves[0].currentTime || 0) / time) * (steps.length - 1), a = steps[Math.floor(k)], b = steps[Math.ceil(k)];
+      from = Object.fromEntries(['l', 'r', 'n'].map(x => [x, a[x] + (b[x] - a[x]) * (k % 1)]));
+      endTabPour();
+    }
+    const { steps, time } = pourSteps(from, at(tab)), look = getComputedStyle(tab);
+    // okna jsou širší než řádek, ať jejich zadní rohy nikdy nezasáhnou do bublinky
+    const row = tabs.scrollWidth, wide = row + 80;
+    // písmena musí ležet přesně na těch pod nimi, i když je tlačítko zrovna zmáčknuté
+    const words = h('span', {}, [...tabs.children].map(el => {
+      const text = el.firstChild, r = text.getBoundingClientRect(), k = parseFloat(getComputedStyle(text).scale) || 1, w = r.width / k, high = r.height / k;
+      return h('b', { style: `left:${r.left + r.width / 2 - w / 2 - zero}px;top:${r.top + r.height / 2 - high / 2 - tab.getBoundingClientRect().top}px;height:${high}px` }, el.textContent);
+    }));
+    const right = h('i', {}, words), left = h('i', {}, right);
+    const box = h('div', { class: 'pour', 'aria-hidden': 'true' }, left);
+    box.style.width = `${row - 1}px`; // širší by řádek o zlomek pixelu natáhla
+    Object.assign(left.style, { top: `${tab.offsetTop}px`, width: `${wide}px`, height: `${tab.offsetHeight}px`, borderRadius: look.borderRadius, font: look.font });
+    tabs.append(box);
+    tabs.classList.add('pouring');
+    const moves = [
+      [left, s => `translateX(${s.l.toFixed(2)}px) scaleY(${s.thin.toFixed(4)})`],
+      [right, s => `translateX(${(s.r - s.l - wide).toFixed(2)}px)`],
+      [words, s => `translateX(${(wide - s.r).toFixed(2)}px) scaleY(${(1 / s.thin).toFixed(4)})`],
+    ].map(([el, place]) => {
+      el.style.transform = place(steps[30]);
+      return el.animate(steps.map(s => ({ transform: place(s) })), { duration: time });
+    });
+    tabPour = { box, steps, time, moves };
+    moves[0].onfinish = () => { if (tabPour?.box === box) endTabPour(); };
+  }
+
+  // vedle Red Bullů je potřeba říct, čí ty starší a zahraniční jsou
+  const groupTitle = key => (bullsOn() && { older: 'Starší Monstery', world: 'Monstery ze světa' }[key]) || Flavors.GROUPS[key];
+
+  function renderShelves() {
+    const visible = allFlavors().filter(f => (!f.hidden && offered(f)) || f.id === draft.flavorId);
+    const recent = [...new Set([...entries].sort((a, b) => b.createdAt - a.createdAt).map(e => e.flavorId))]
+      .map(flavor).filter(f => !f.hidden && !f.missing && offered(f)).slice(0, 8);
+    const groups = [['recent', 'Naposledy', recent], ...Object.keys(Flavors.GROUPS).map(key => [key, groupTitle(key), visible.filter(f => f.group === key)])]
+      .filter(([, , list]) => list.length);
+    if (!groups.some(([key]) => key === shelfFilter)) shelfFilter = 'all';
+    const drunk = new Map(rankingOf(entries));
+
+    renderTabs(['all', ...groups.map(([key]) => key).filter(key => TABS[key])]);
+    // u Red Bullů svítí v lednici modře
+    $('add-dialog').dataset.shelf = shelfFilter;
+
+    $('shelves').replaceChildren(
+      ...groups.filter(([key]) => shelfFilter === 'all' || key === shelfFilter).map(([key, title, list]) => h('section', { class: key === 'recent' ? 'recent' : null },
+        h('header', {}, h('h3', {}, title), !['recent', 'own'].includes(key) && h('small', {}, `ochutnáno ${list.filter(f => drunk.has(f.id)).length} z\u00a0${list.length}`)),
+        h('div', { class: 'shelf' }, list.map(f => h('button', {
+          type: 'button', class: 'can', 'data-id': f.id, style: `--tone:${f.tone}`,
+          'aria-pressed': String(f.id === draft.flavorId), onclick: e => {
+            pick(f.id);
+            // na mobilu vyjede spodní panel, tak ať vybranou plechovku nezakryje; když je místa málo, přednost má popisek
+            const el = e.currentTarget, low = el.getBoundingClientRect().bottom + parseFloat(getComputedStyle(el).scrollMarginBottom) > $('shelves').getBoundingClientRect().bottom;
+            el.scrollIntoView({ block: low ? 'end' : 'nearest', behavior: isCalm() ? 'auto' : 'smooth' });
+          },
+        },
+          h('span', { class: 'stand' }, can(f), key !== 'recent' && drunk.has(f.id) && h('span', { class: 'times' }, `${drunk.get(f.id)}×`), f.from && h('span', { class: 'from', 'aria-hidden': 'true' }, COUNTRY[f.from.split(',')[0]])),
+          h('span', { class: 'tag' }, h('span', {}, f.name)),
+        ))),
+      )),
+      h('p', { class: 'missing' }, 'Chybí ti tu nějaká? ', h('button', { type: 'button', class: 'link', onclick: () => openFlavor(null, id => { shelfFilter = 'all'; renderShelves(); pick(id); }) }, 'Přidej ji')),
+    );
+  }
+
+  function pick(id, animate = true) {
+    const changed = draft.flavorId !== id;
+    draft.flavorId = id;
+    $('shelves').querySelectorAll('.can').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+    const f = id && flavor(id);
+
+    const first = f && !$('add-dialog').classList.contains('chosen');
+    $('add-dialog').classList.toggle('chosen', Boolean(f));
+    $('add-dialog').style.setProperty('--tone', f ? f.tone : '#a5dc1e');
+    fizz.tint(f ? f.tone : '#a5dc1e');
+    // na mobilu je panel s bublinkami do první volby schovaný, takže ještě nezná svou velikost
+    if (first && $('add-dialog').open) { fizz.stop(); fizz.start(); }
+    $('picked').replaceChildren(f ? f.name : 'Vyber plechovku z lednice', ...(f?.taste ? [' ', h('small', {}, f.taste)] : []));
+    renderGain();
+    $('add-save').disabled = !f;
+    $('add-save').textContent = f ? (draft.id ? 'Uložit změny' : 'Zapsat') : 'Zapsat';
+    if (f && (changed || !animate)) {
+      const img = can(f);
+      $('show').replaceChildren(img);
+      if (animate && !isCalm()) {
+        img.animate([
+          { transform: 'translateY(46px) scale(.72) rotate(-9deg)', opacity: 0 },
+          { transform: 'translateY(-10px) scale(1.04) rotate(2deg)', opacity: 1, offset: .6 },
+          { transform: 'none', opacity: 1 },
+        ], { duration: 420, easing: 'cubic-bezier(.2, .8, .3, 1)' });
+      }
+    } else if (!f) $('show').replaceChildren();
+
+    // Nabídka posledních cen: nejdřív u téhle příchutě, pak u ostatních.
+    const priced = entries.filter(e => e.price !== null).sort((a, b) => b.createdAt - a.createdAt);
+    const prices = [...new Set([...priced.filter(e => e.flavorId === id), ...priced].map(e => e.price))].slice(0, 3);
+    $('price-chips').replaceChildren(...prices.map(p => h('button', {
+      type: 'button', class: 'chip', onclick: () => { $('price').value = String(p).replace('.', ','); $('price-error').textContent = ''; },
+    }, money(p))));
+  }
+
+  // Plechovka se lehce natáčí za myší.
+  $('add-form').addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || isCalm()) return;
+    const box = $('show').getBoundingClientRect();
+    const x = Math.max(-1, Math.min(1, (e.clientX - box.left - box.width / 2) / 500));
+    const y = Math.max(-1, Math.min(1, (e.clientY - box.top - box.height / 2) / 500));
+    $('show').style.setProperty('--ry', `${(x * 16).toFixed(1)}deg`);
+    $('show').style.setProperty('--rx', `${(-y * 9).toFixed(1)}deg`);
+  });
+
+  // Otevření plechovky po uložení. Data už jsou v tu chvíli zapsaná.
+  async function popOpen() {
+    const img = $('show').querySelector('img');
+    if (!img || isCalm()) return;
+    const box = img.getBoundingClientRect();
+    $('show').classList.add('opened');
+    fizz.spray(box.left + box.width / 2, box.top + 8);
+    await new Promise(r => setTimeout(r, 620));
+  }
+
+  $('add-date').addEventListener('change', e => {
+    const key = e.target.value;
+    if (isDateKey(key) && key <= todayKey()) { setDraftDate(key); return; }
+    setDraftDate(draft.date);
+    if (key) toast('Dopředu zapisovat nejde, vyber dnešek nebo dřívější den.');
+  });
+  // Do ceny jdou napsat jen čísla. Cokoli jiného zmizí hned při psaní i po vložení ze schránky.
+  $('price').addEventListener('input', e => {
+    const input = e.target;
+    const typed = input.value;
+    const clean = onlyPrice(typed);
+    $('price-error').textContent = /[^\d\s.,]/.test(typed.replace(/kč/gi, '')) ? 'Sem jdou jen čísla, třeba 39,90.' : '';
+    if (clean === typed) return;
+    const caret = onlyPrice(typed.slice(0, input.selectionStart)).length;
+    input.value = clean;
+    input.setSelectionRange(caret, caret);
+  });
+
+  $('add-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!draft.flavorId || $('add-save').disabled) return;
+    const price = parsePrice($('price').value);
+    if (price === undefined) {
+      $('price-error').textContent = 'Cenu napiš číslem, třeba 39,90.';
+      $('price').focus();
+      return;
+    }
+    const isNew = !draft.id;
+    const entry = { id: draft.id || newId(), date: draft.date, flavorId: draft.flavorId, price, createdAt: draft.createdAt || Date.now() };
+    $('add-save').disabled = true;
+    const ok = await guard(async () => { await Db.put('entries', entry); await reload(); });
+    if (!ok) { $('add-save').disabled = false; return; }
+    if (isNew) await popOpen();
+    openDialogs().forEach(d => d.close());
+    justAdded = isNew ? entry.id : null;
+    const xp = prog.xp;
+    if (isNew) openPage('home');
+    const by = orderOf(monthOf(entry.date)) - orderOf(view);
+    view = monthOf(entry.date);
+    render();
+    if (by) pager().appear(by);
+    const what = flavor(entry.flavorId).name + (price !== null ? `, ${money(price)}` : '');
+    const say = () => {
+      if (isNew) toast(`${what}${prog.xp > xp ? ` (${plus(prog.xp - xp)})` : ''}`, { label: 'Vrátit zpět', run: () => removeEntry(entry, true) });
+      else toast(`Upraveno: ${what}`);
+    };
+    say();
+    const got = takeRewards();
+    // nejdřív ať plechovka dopadne do kalendáře
+    if (got) setTimeout(() => { if (!openDialogs().length) showReward(got, say); }, isCalm() ? 0 : 750);
+    navigator.storage?.persist?.().catch(() => {});
+  });
+
+  // ---------- Detail dne ----------
+
+  let openDayKey = null;
+
+  function openDay(key) {
+    openDayKey = key;
+    renderDay();
+    showDialog('day-dialog');
+  }
+
+  function renderDay() {
+    const list = entries.filter(e => e.date === openDayKey);
+    $('day-title').textContent = capital(fmtDay.format(dateOf(openDayKey)));
+    $('day-add').textContent = list.length ? 'Přidat další' : Words.say('Zapsat {monster}', talk());
+    $('day-entries').replaceChildren(...(list.length ? list.map(e => {
+      const f = flavor(e.flavorId);
+      const created = new Date(e.createdAt);
+      const facts = [e.price !== null ? money(e.price) : 'bez ceny', keyOf(created) === e.date ? `zapsáno v ${fmtTime.format(created)}` : null].filter(Boolean).join(', ');
+      return h('li', { style: `--tone:${f.tone}` },
+        can(f),
+        h('div', {}, h('b', {}, f.name), h('small', {}, facts)),
+        h('span', { class: 'row-actions' },
+          h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Upravit ${f.name}`, onclick: () => openAdd({ entry: e }) }, 'Upravit'),
+          h('button', { type: 'button', class: 'btn quiet danger', 'aria-label': `Smazat ${f.name}`, onclick: () => removeEntry(e) }, 'Smazat')),
+      );
+    }) : [h('li', { class: 'none' }, 'Tenhle den je prázdný.')]));
+  }
+
+  async function removeEntry(entry, undoOfAdd = false) {
+    const ok = await guard(async () => { await Db.remove('entries', entry.id); await reload(); });
+    if (!ok) return;
+    render();
+    takeRewards();
+    if ($('day-dialog').open) renderDay();
+    if (undoOfAdd) { toast('Zápis zrušen.'); return; }
+    toast(`Smazáno: ${flavor(entry.flavorId).name}`, {
+      label: 'Vrátit zpět',
+      run: async () => {
+        if (!await guard(async () => { await Db.put('entries', entry); await reload(); })) return;
+        render();
+        if ($('day-dialog').open) renderDay();
+      },
+    });
+  }
+
+  $('day-add').addEventListener('click', () => openAdd({ date: openDayKey }));
+
+  // ---------- Příchutě ----------
+
+  function renderFlavorList() {
+    const all = allFlavors().filter(offered);
+    $('flavor-list').replaceChildren(...Object.keys(Flavors.GROUPS)
+      .map(key => [groupTitle(key), all.filter(f => f.group === key)])
+      .filter(([, list]) => list.length)
+      .map(([title, list]) => h('section', {},
+        h('h3', {}, title),
+        h('div', { class: 'tiles' }, list.map(f => h('button', { type: 'button', class: 'tile' + (f.hidden ? ' off' : ''), style: `--tone:${f.tone}`, onclick: () => openFlavor(f.id) },
+          can(f),
+          h('span', {}, f.name),
+          f.hidden && h('small', {}, 'skrytá'),
+        ))))));
+  }
+
+  let editing = null;
+
+  function openFlavor(id, onSaved = null) {
+    const f = id ? flavor(id) : null;
+    editing = {
+      id, onSaved, file: null,
+      custom: !f || f.custom,
+      image: f?.image || null,
+      tone: saved.get(id)?.tone || null,
+      brand: f ? f.brand : shelfFilter === 'redbull' && $('add-dialog').open ? 'redbull' : 'monster',
+      color: f?.color || Flavors.SWATCHES[Math.floor(Math.random() * Flavors.SWATCHES.length)],
+    };
+    const used = id ? entries.filter(e => e.flavorId === id).length : 0;
+    $('flavor-title').textContent = f ? 'Upravit příchuť' : 'Nová příchuť';
+    $('flavor-name').value = f ? f.name : '';
+    $('flavor-visible').checked = !f?.hidden;
+    $('visible-row').hidden = !f;
+    $('flavor-delete').hidden = !(f && f.custom && !used);
+    $('flavor-photo').value = '';
+    $('cut-row').hidden = true;
+    $('flavor-cut').checked = true;
+    // značka jde vybrat u vlastní příchutě, a jen když se pije obojí
+    $('brand-row').hidden = !editing.custom || (!bullsOn() && editing.brand !== 'redbull');
+    document.querySelectorAll('[name="flavor-brand"]').forEach(x => { x.checked = x.value === editing.brand; });
+    ['flavor-name-error', 'flavor-photo-error'].forEach(x => { $(x).textContent = ''; });
+    $('swatches').replaceChildren(...Flavors.SWATCHES.map((c, i) => h('button', {
+      type: 'button', style: `--c:${c}`, 'data-color': c, 'aria-label': `Barva ${i + 1}`,
+      onclick: () => { editing.color = c; renderFlavorPreview(); },
+    })));
+    renderFlavorPreview();
+    showDialog('flavor-dialog');
+    // na dotyku by hned vyskočila klávesnice přes půl obrazovky
+    if (!f && matchMedia('(hover: hover)').matches) $('flavor-name').focus();
+  }
+
+  function renderFlavorPreview() {
+    const base = editing.custom ? null : Flavors.resolve(editing.id);
+    const img = $('flavor-preview');
+    const plain = base ? base.fallback : Flavors.blank(editing.color);
+    const src = editing.image || (base && !broken.has(base.src) ? base.src : plain);
+    img.onerror = () => { if (img.src !== plain) img.src = plain; };
+    if (img.src !== src) img.src = src;
+    $('flavor-photo-remove').hidden = !editing.image;
+    $('color-row').hidden = !editing.custom || Boolean(editing.image);
+    $('swatches').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.color === editing.color)));
+  }
+
+  async function loadPhoto() {
+    const target = editing;
+    try {
+      const { src, tone, hasPlainBackground } = await Photo.prepare(target.file, $('flavor-cut').checked);
+      if (editing !== target) return;
+      target.image = src;
+      target.tone = tone;
+      $('cut-row').hidden = !hasPlainBackground;
+      $('flavor-photo-error').textContent = '';
+    } catch (err) {
+      if (editing !== target) return;
+      console.warn(err);
+      $('flavor-photo-error').textContent = 'Tenhle soubor nejde otevřít jako obrázek. Zkus JPG, PNG nebo WebP.';
+    }
+    renderFlavorPreview();
+  }
+
+  document.querySelectorAll('[name="flavor-brand"]').forEach(x => x.addEventListener('change', () => { editing.brand = x.value; }));
+  $('flavor-name').addEventListener('input', () => { $('flavor-name-error').textContent = ''; });
+  $('flavor-photo').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    editing.file = file;
+    $('flavor-cut').checked = true;
+    loadPhoto();
+  });
+  $('flavor-cut').addEventListener('change', () => { if (editing.file) loadPhoto(); });
+  $('flavor-photo-remove').addEventListener('click', () => {
+    editing.image = null;
+    editing.tone = null;
+    editing.file = null;
+    $('flavor-photo').value = '';
+    $('cut-row').hidden = true;
+    renderFlavorPreview();
+  });
+
+  $('flavor-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('flavor-name').value.trim().replace(/\s+/g, ' ');
+    if (!name) {
+      $('flavor-name-error').textContent = 'Napiš název příchutě.';
+      $('flavor-name').focus();
+      return;
+    }
+    const { id, onSaved, custom, image, tone, color, brand } = editing;
+    const record = {
+      id: id || 'own-' + newId(),
+      name, image, tone,
+      color: custom ? color : null,
+      hidden: id ? !$('flavor-visible').checked : false,
+      createdAt: saved.get(id)?.createdAt || Date.now(),
+      ...(custom && brand === 'redbull' && { brand }),
+    };
+    // U vestavěné příchutě si pamatujeme jen to, co se liší.
+    if (!custom && name === Flavors.resolve(id).name) record.name = null;
+    if (!await guard(async () => { await Db.put('flavors', record); await reload(); })) return;
+    $('flavor-dialog').close();
+    afterFlavorChange();
+    if (onSaved) onSaved(record.id);
+    else toast(`Uloženo: ${name}`);
+  });
+
+  $('flavor-delete').addEventListener('click', async () => {
+    const record = saved.get(editing.id);
+    if (!await guard(async () => { await Db.remove('flavors', record.id); await reload(); })) return;
+    $('flavor-dialog').close();
+    afterFlavorChange();
+    toast(`Smazáno: ${record.name}`, {
+      label: 'Vrátit zpět',
+      run: async () => { if (await guard(async () => { await Db.put('flavors', record); await reload(); })) afterFlavorChange(); },
+    });
+  });
+
+  function afterFlavorChange() {
+    if ($('flavors-dialog').open) renderFlavorList();
+    render();
+  }
+
+  $('open-flavors').addEventListener('click', () => { renderFlavorList(); showDialog('flavors-dialog'); $('flavor-list').scrollTop = 0; });
+  $('new-flavor').addEventListener('click', () => openFlavor(null));
+
+  // ---------- Nastavení ----------
+
+  $('redbull').addEventListener('change', e => {
+    bullChoice = e.target.checked ? 'ano' : 'ne';
+    remember(BULL_KEY, bullChoice);
+    renderSettings();
+    // zbytek appky se překreslí, až přepínač dojede
+    setTimeout(render, isCalm() ? 0 : 280);
+    if (e.target.checked) warmUp();
+  });
+
+  function bullNote(on, count) {
+    if (!on) return hasBulls() ? 'V\u00a0lednici se nenabízí. Co už je zapsané, zůstává.' : 'Piješ i\u00a0Red\u00a0Bull? Zapni ho a\u00a0přibude do lednice.';
+    if (!count) return 'Red\u00a0Bully máš všechny skryté. Zase je ukážeš v\u00a0Příchutích.';
+    return `V\u00a0lednici ${plural(count, 'je', 'jsou', 'je')} i\u00a0${count} ${Words.count(count, 'redbull')} a\u00a0${plural(count, 'počítá', 'počítají', 'počítají')} se všude.`;
+  }
+
+  let setCans = null;
+  function renderSettings() {
+    const all = allFlavors().filter(offered), own = all.filter(f => f.custom).length, off = all.filter(f => f.hidden).length;
+    $('set-flavors').textContent = [`${all.length - off} v\u00a0lednici`, own && `${own} ${plural(own, 'vlastní', 'vlastní', 'vlastních')}`, off && `${off} ${plural(off, 'skrytá', 'skryté', 'skrytých')}`].filter(Boolean).join(', ');
+    // tři nejčastěji pité, a kdo ještě nic nezapsal, uvidí první tři z lednice
+    const top = [...new Set([...rankingOf(entries).map(([id]) => flavor(id)), ...all.filter(f => !f.hidden)])].filter(f => !f.missing && offered(f)).slice(0, 3);
+    const pictures = top.map(f => f.src).join();
+    if (pictures !== setCans) { setCans = pictures; $('set-cans').replaceChildren(...top.map(f => can(f))); }
+    const count = all.filter(f => f.brand === 'redbull' && !f.hidden).length, on = bullsOn();
+    $('redbull').checked = on;
+    $('redbull-can').classList.toggle('off', !on);
+    $('redbull-note').textContent = bullNote(on, count);
+    if (!$('redbull-can').firstChild) $('redbull-can').append(can(flavor('redbull-original')));
+    renderInstall();
+  }
+
+  // ---------- Telefon ----------
+
+  const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const onWeb = location.protocol.startsWith('http');
+  const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  let installer = null;
+
+  // Sahá appka pod hodiny, ale dole jí kus displeje chybí? (chyba iOS, viz .short ve style.css)
+  // Jednotky svh a dvh tu iPhone počítá i s proužkem pod hodinami, na který appka nedosáhne. Výška se proto
+  // bere z pozadí, to je natažené přesně přes celou plochu.
+  function fitScreen() {
+    const root = document.documentElement, top = parseFloat(getComputedStyle(root).getPropertyValue('--safe-t')) || 0;
+    const tall = installed() && parseFloat(getComputedStyle(document.body, '::before').height) || 0;
+    if (tall) root.style.setProperty('--tall', `${tall}px`); else root.style.removeProperty('--tall');
+    const missing = screen.height - tall;
+    root.classList.toggle('short', tall > innerWidth && top > 0 && missing >= top - 3 && missing < top + 30);
+  }
+  fitScreen();
+  ['resize', 'pageshow'].forEach(type => addEventListener(type, fitScreen));
+
+  // Návod, jak si appku dát na plochu. Má smysl jen na telefonu a dokud tam není.
+  function renderInstall() {
+    $('install').hidden = !onWeb || installed() || !matchMedia('(pointer: coarse)').matches;
+    $('install-go').hidden = !installer;
+    $('install-text').textContent = (isApple
+      ? 'V\u00a0Safari klepni na Sdílet a\u00a0pak na Přidat na plochu. Safari samotné může zápisky po čase smazat, appka na ploše si je nechá. '
+      : installer ? '' : 'V\u00a0nabídce prohlížeče (tři tečky) vyber Přidat na plochu. ')
+      + 'Z\u00a0plochy běží přes celou obrazovku a\u00a0funguje i\u00a0bez internetu.';
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; renderInstall(); });
+  addEventListener('appinstalled', () => { installer = null; renderInstall(); });
+  $('install-go').addEventListener('click', async () => { await installer?.prompt(); installer = null; renderInstall(); });
+
+  // Díky tomuhle appka na telefonu funguje i bez signálu. Ze souboru na disku to nejde a není to potřeba.
+  function goOffline() {
+    if (!onWeb || !navigator.serviceWorker) return;
+    document.head.append(h('link', { rel: 'manifest', href: 'manifest.webmanifest' }));
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => {
+      reg.active.postMessage({ pictures: Flavors.list.map(f => Flavors.resolve(f.id)).filter(f => f.src !== f.fallback).map(f => new URL(f.src, location.href).href) });
+    }).catch(err => console.warn(err));
+  }
+
+  // ---------- Záloha ----------
+
+  $('export').addEventListener('click', async () => {
+    const data = { app: 'monster-zapisnik', version: 1, exportedAt: new Date().toISOString(), entries, flavors: [...saved.values()] };
+    const name = `monster-zapisnik-${todayKey()}.json`;
+    const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+    // Appka na ploše iPhonu soubory stahovat neumí, nabídne místo toho „Uložit do Souborů“.
+    if (isApple && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(file);
+    h('a', { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast(`Záloha uložena: ${entries.length} ${plural(entries.length, 'záznam', 'záznamy', 'záznamů')}.`);
+  });
+
+  const text = (v, max) => (typeof v === 'string' && v.trim() ? v.slice(0, max) : null);
+  const cleanEntry = e => (e && text(e.id, 80) && text(e.flavorId, 80) && isDateKey(e.date) ? {
+    id: e.id, date: e.date, flavorId: e.flavorId,
+    price: typeof e.price === 'number' && e.price >= 0 && Number.isFinite(e.price) ? e.price : null,
+    createdAt: Number.isFinite(e.createdAt) ? e.createdAt : dateOf(e.date).getTime(),
+  } : null);
+  const cleanFlavor = f => (f && text(f.id, 80) && (Flavors.isBuiltin(f.id) || text(f.name, 40)) ? {
+    id: f.id, name: text(f.name, 40),
+    image: typeof f.image === 'string' && /^data:image\/(webp|png|jpeg);base64,/.test(f.image) ? f.image : null,
+    color: /^#[0-9a-f]{6}$/i.test(f.color) ? f.color : null,
+    tone: /^#[0-9a-f]{6}$/i.test(f.tone) ? f.tone : null,
+    hidden: f.hidden === true,
+    ...(f.brand === 'redbull' && !Flavors.isBuiltin(f.id) && { brand: 'redbull' }),
+    createdAt: Number.isFinite(f.createdAt) ? f.createdAt : Date.now(),
+  } : null);
+
+  $('import').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $('import-error').textContent = '';
+    let data = null;
+    try { data = JSON.parse(await file.text()); } catch { /* řeší se níž */ }
+    e.target.value = '';
+    if (data?.app !== 'monster-zapisnik' || !Array.isArray(data.entries) || !Array.isArray(data.flavors)) {
+      $('import-error').textContent = 'Tohle není záloha z Monster zápisníku. Vyber soubor, který začíná na monster-zapisnik.';
+      return;
+    }
+    const good = data.entries.map(cleanEntry).filter(Boolean);
+    let flavors = data.flavors.map(cleanFlavor).filter(Boolean);
+    // Balíček obrázků jen doplní kopie plechovek. Vlastní názvy, fotky a skrytí nechá být.
+    const isPictures = data.kind === 'pictures';
+    if (isPictures) flavors = flavors.filter(f => f.image && !saved.get(f.id)?.image).map(f => ({ ...f, ...saved.get(f.id), image: f.image }));
+    const known = new Set(entries.map(x => x.id));
+    const added = good.filter(x => !known.has(x.id)).length;
+    if (!await guard(async () => { await Db.putMany(good, flavors); await reload(); })) return;
+    openPage('home');
+    render();
+    takeRewards();
+    if (isPictures) {
+      toast(flavors.length ? `Uložených obrázků: ${flavors.length}.` : 'Tyhle obrázky už tu máš.');
+      return;
+    }
+    const skipped = data.entries.length - good.length;
+    toast(`Záloha načtena, nových záznamů: ${added}.${skipped ? ` Poškozených přeskočeno: ${skipped}.` : ''}`);
+  });
+
+  // ---------- Start ----------
+
+  $('plus').addEventListener('click', () => openAdd());
+  $('prev-month').addEventListener('click', () => turn(-1));
+  $('next-month').addEventListener('click', () => turn(1));
+  $('go-today').addEventListener('click', () => go(monthOf(todayKey())));
+
+  // Po návratu do okna načteme změny z jiných panelů a případný nový den.
+  let seenDay = todayKey();
+  function checkDay() {
+    if (seenDay === todayKey()) return false;
+    if (monthKey(view.y, view.m) === seenDay.slice(0, 7)) view = monthOf(todayKey());
+    seenDay = todayKey();
+    if ($('add-dialog').open) setDraftDate(draft.date);
+    return true;
+  }
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    try { await reload(); } catch { return; }
+    checkDay();
+    render();
+    celebrate();
+    greetRewards();
+  });
+  // Půlnoc může přijít i do otevřené appky, hlavně ta silvestrovská.
+  setInterval(() => { if (!document.hidden && checkDay()) { render(); celebrate(); } }, 15000);
+
+  // Ikona appky na Androidu nabízí po podržení rovnou zápis.
+  function openShortcut() {
+    if (location.search !== '?zapsat') return;
+    history.replaceState(null, '', location.pathname);
+    if (!openDialogs().length) openAdd();
+  }
+
+  showPage(history.state?.page);
+  reload().then(() => { render(); celebrate(); greetRewards(); openShortcut(); setTimeout(warmUp, 600); goOffline(); }, err => {
+    console.error(err);
+    $('storage-alert').hidden = false;
+    $('storage-alert').textContent = 'Prohlížeč tady nedovolí ukládat data, takže by se zápisky ztratily. Otevři appku v běžném (ne anonymním) okně.';
+    render();
+  });
+})();

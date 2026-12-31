@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0a0d0e">
+  <meta name="color-scheme" content="dark">
+  <title>Monster zápisník</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='8' y='2' width='16' height='28' rx='4' fill='%23101312' stroke='%239aa5a8'/%3E%3Cpath d='M18 7l-6 10h4l-2 8 7-11h-4z' fill='%23a5dc1e'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Monster">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" crossorigin media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/wrapped.css">
+  <link rel="stylesheet" href="css/progress.css">
+</head>
+<body>
+  <!-- záře v barvě měsíce za stránkou a na telefonu ještě jednou v proužku pod hodinami -->
+  <div class="aura" aria-hidden="true"><i class="on"></i><i></i></div>
+  <div class="aura cap" aria-hidden="true"><i class="on"></i><i></i></div>
+
+  <div class="page">
+    <header class="top">
+      <h1>Monster zápisník</h1>
+      <!-- Na telefonu spodní lišta. Ikona kalendáře ukazuje dnešní datum a ikona postupu level. -->
+      <nav class="top-actions" aria-label="Menu">
+        <i class="dock-pill" id="dock-pill" aria-hidden="true"></i>
+        <button type="button" class="btn quiet" id="tab-home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="face" x="3" y="4.200" width="18" height="16.800" rx="4.600"/><path d="M8 2.400v3.600M16 2.400v3.600"/><text id="dock-day" x="12" y="16.700"></text></svg><span>Kalendář</span></button>
+        <button type="button" class="btn quiet" id="tab-progress"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="face" cx="12" cy="12" r="9.600"/><circle class="arc" id="dock-arc" cx="12" cy="12" r="9.600" pathLength="100" transform="rotate(-90 12 12)"/><text id="dock-level" x="12" y="15.700"></text></svg><span>Postup</span></button>
+        <button type="button" class="btn quiet" id="tab-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M4.700 11.300h1.900q.5 0 .7.500l.5 1.200v6.700a1.300 1.300 0 0 1-1.300 1.300H4.800a1.300 1.300 0 0 1-1.300-1.300V13l.5-1.200q.2-.5.7-.5zM11 3h2q.5 0 .7.500l.5 1.200v15a1.300 1.300 0 0 1-1.300 1.300h-1.800a1.300 1.300 0 0 1-1.300-1.300v-15l.5-1.200q.2-.5.7-.5zM17.400 7.300h1.900q.5 0 .7.500l.5 1.200v10.700a1.300 1.300 0 0 1-1.300 1.300h-1.700a1.300 1.300 0 0 1-1.300-1.300V9l.5-1.200q.2-.5.7-.5z"/></svg><span>Přehled</span></button>
+        <button type="button" class="btn quiet" id="tab-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="face" fill-rule="evenodd" d="M10.16 5.14L10.27 2.66L13.73 2.66L13.84 5.14L15.55 5.85L17.38 4.17L19.83 6.62L18.15 8.45L18.86 10.16L21.34 10.27L21.34 13.73L18.86 13.84L18.15 15.55L19.83 17.38L17.38 19.83L15.55 18.15L13.84 18.86L13.73 21.34L10.27 21.34L10.16 18.86L8.45 18.15L6.62 19.83L4.17 17.38L5.85 15.55L5.14 13.84L2.66 13.73L2.66 10.27L5.14 10.16L5.85 8.45L4.17 6.62L6.62 4.17L8.45 5.85ZM12 8.700a3.300 3.300 0 1 0 0 6.600 3.300 3.300 0 0 0 0-6.600z"/></svg><span>Nastavení</span></button>
+      </nav>
+    </header>
+
+    <p class="alert" id="storage-alert" role="alert" hidden></p>
+
+    <!-- Kalendář a přehled měsíce. Na telefonu má každý svou záložku, na počítači jsou vedle sebe. -->
+    <main id="board" class="board">
+      <div class="month-bar">
+        <h2 id="month-title" aria-live="polite"></h2>
+        <div class="month-nav">
+          <button type="button" class="btn quiet" id="go-today">Dnes</button>
+          <button type="button" class="btn icon" id="prev-month" aria-label="Předchozí měsíc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button type="button" class="btn icon" id="next-month" aria-label="Další měsíc"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="arrow" d="M9 5l7 7-7 7"/><path class="lock" d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg></button>
+        </div>
+      </div>
+      <section class="calendar" aria-labelledby="month-title">
+        <div class="weekdays" id="weekdays" aria-hidden="true"><span>po</span><span>út</span><span>st</span><span>čt</span><span>pá</span><span>so</span><span>ne</span></div>
+        <!-- jednotlivé měsíce vedle sebe, plní js/app.js -->
+        <div class="reel" id="days-reel"></div>
+      </section>
+      <section class="gate" id="gate" aria-label="Wrapped" hidden></section>
+
+      <div class="reel pages" id="stats-reel"></div>
+    </main>
+
+    <!-- Postup: level, výzvy, sbírka a víčka, kreslí js/app.js podle js/progress.js -->
+    <main id="progress" class="progress" hidden></main>
+
+    <main id="settings" class="settings" hidden>
+      <h1>Nastavení</h1>
+      <button type="button" class="set-row" id="open-flavors">
+        <span class="set-cans" id="set-cans" aria-hidden="true"></span>
+        <span class="set-text"><b>Příchutě</b><small id="set-flavors"></small></span>
+        <svg class="more" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <label class="set-row">
+        <span class="set-cans" id="redbull-can" aria-hidden="true"></span>
+        <span class="set-text"><b>Red Bull</b><small id="redbull-note"></small></span>
+        <input type="checkbox" class="switch bull" id="redbull" aria-describedby="redbull-note">
+      </label>
+      <label class="set-row">
+        <span class="set-text"><b>Animace a efekty</b><small id="motion-note" hidden>V systému máš animace vypnuté. Tady je můžeš zapnout jen pro tuhle appku.</small></span>
+        <input type="checkbox" class="switch" id="motion">
+      </label>
+      <section class="set-card" id="install" hidden>
+        <h2>Na plochu telefonu</h2>
+        <p id="install-text"></p>
+        <button type="button" class="btn go" id="install-go" hidden>Přidat na plochu</button>
+      </section>
+      <section class="set-card">
+        <h2>Záloha</h2>
+        <p>Zápisky jsou uložené jen v tomhle zařízení. Když vymažeš data prohlížeče, zmizí. Ulož si je občas do souboru, stejným souborem je přeneseš i do jiného telefonu nebo počítače.</p>
+        <button type="button" class="btn go" id="export">Uložit zálohu</button>
+        <span class="drop">
+          <input id="import" type="file" accept=".json,application/json" aria-describedby="import-error">
+          <span aria-hidden="true"><b>Načíst zálohu</b> ze souboru. Přidá se k tomu, co tu už máš.</span>
+        </span>
+        <p class="error" id="import-error" role="alert"></p>
+      </section>
+    </main>
+  </div>
+
+  <button type="button" class="plus" id="plus" aria-label="Zapsat monster">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+  </button>
+
+  <!-- Zápis monsteru: vlevo vybraná plechovka, vpravo otevřená lednice -->
+  <dialog id="add-dialog" class="fridge" aria-labelledby="add-title">
+    <form id="add-form" novalidate>
+      <div class="backdrop" aria-hidden="true"><canvas id="fizz"></canvas></div>
+      <header class="fridge-head">
+        <h2 id="add-title" tabindex="-1" autofocus>Který to byl?</h2>
+        <div class="date-pick">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500V7M15.500 3.500V7"/></svg>
+          <span id="add-date-text"></span>
+          <input type="date" id="add-date" aria-label="Datum" required>
+        </div>
+      </header>
+      <div class="cooler">
+        <div class="tabs" id="tabs" role="group" aria-label="Vybrat polici"></div>
+        <div class="shelves" id="shelves"></div>
+      </div>
+      <div class="stage">
+        <div class="show" id="show" aria-hidden="true"></div>
+        <p class="picked" id="picked" aria-live="polite"></p>
+        <p class="gain" id="gain"></p>
+        <div class="price">
+          <label for="price">Cena <span>(nemusíš vyplnit)</span></label>
+          <div class="price-row">
+            <span class="price-field"><input id="price" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="nepovinná" aria-describedby="price-error"><span aria-hidden="true">Kč</span></span>
+            <span class="chips" id="price-chips"></span>
+          </div>
+          <p class="error" id="price-error" role="alert"></p>
+        </div>
+        <button type="submit" class="btn go" id="add-save">Zapsat</button>
+      </div>
+      <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </form>
+  </dialog>
+
+  <!-- Co se pilo v daný den -->
+  <dialog id="day-dialog" class="sheet" aria-labelledby="day-title">
+    <header class="sheet-head">
+      <h2 id="day-title"></h2>
+      <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <ul class="entries" id="day-entries"></ul>
+    <footer class="sheet-foot"><button type="button" class="btn go" id="day-add">Přidat další</button></footer>
+  </dialog>
+
+  <!-- Seznam příchutí -->
+  <dialog id="flavors-dialog" class="sheet wide" aria-labelledby="flavors-title">
+    <header class="sheet-head">
+      <div>
+        <h2 id="flavors-title">Příchutě</h2>
+        <p>Klepni na plechovku, když ji chceš přejmenovat, skrýt nebo jí dát vlastní fotku.</p>
+      </div>
+      <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="flavor-list" id="flavor-list"></div>
+    <footer class="sheet-foot"><button type="button" class="btn go" id="new-flavor">Přidat příchuť</button></footer>
+  </dialog>
+
+  <!-- Úprava jedné příchutě -->
+  <dialog id="flavor-dialog" class="sheet" aria-labelledby="flavor-title">
+    <form id="flavor-form" novalidate>
+      <header class="sheet-head">
+        <h2 id="flavor-title"></h2>
+        <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <div class="flavor-edit">
+        <div class="flavor-preview"><img id="flavor-preview" alt="Náhled plechovky" referrerpolicy="no-referrer"></div>
+        <div class="fields">
+          <div class="field">
+            <label for="flavor-name">Název</label>
+            <input id="flavor-name" type="text" maxlength="40" autocomplete="off" aria-describedby="flavor-name-error">
+            <p class="error" id="flavor-name-error" role="alert"></p>
+          </div>
+          <fieldset class="field" id="brand-row">
+            <legend>Značka</legend>
+            <div class="brands">
+              <label><input type="radio" name="flavor-brand" value="monster"><span>Monster</span></label>
+              <label><input type="radio" name="flavor-brand" value="redbull"><span>Red Bull</span></label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <span class="drop">
+              <input id="flavor-photo" type="file" accept="image/*" aria-describedby="flavor-photo-error">
+              <span aria-hidden="true"><b>Nahrát fotku</b> <span class="by-mouse">nebo ji sem přetáhni</span><span class="by-touch">z galerie nebo rovnou vyfotit</span></span>
+            </span>
+            <label class="check" id="cut-row" hidden><input type="checkbox" id="flavor-cut" checked> Odstranit jednobarevné pozadí</label>
+            <button type="button" class="link" id="flavor-photo-remove" hidden>Odebrat fotku</button>
+            <p class="error" id="flavor-photo-error" role="alert"></p>
+          </div>
+          <fieldset class="field" id="color-row">
+            <legend>Barva plechovky</legend>
+            <div class="swatches" id="swatches"></div>
+          </fieldset>
+          <label class="check" id="visible-row"><input type="checkbox" id="flavor-visible"> Zobrazovat v lednici</label>
+        </div>
+      </div>
+      <footer class="sheet-foot">
+        <button type="button" class="btn quiet danger" id="flavor-delete">Smazat příchuť</button>
+        <button type="submit" class="btn go">Uložit příchuť</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Silvestr: odemčení nového roku -->
+  <dialog id="unlock-dialog" class="unlock" aria-labelledby="unlock-title" aria-describedby="unlock-text">
+    <div class="unlock-in">
+      <canvas id="unlock-fizz" aria-hidden="true"></canvas>
+      <svg class="padlock" viewBox="0 0 48 60" aria-hidden="true"><path class="shackle" d="M12 30V17a12 12 0 0 1 24 0v13"/><rect x="4" y="27" width="40" height="31" rx="7"/><path class="hole" d="M24 38v9"/></svg>
+      <p class="unlock-year" id="unlock-year" aria-hidden="true"></p>
+      <h2 id="unlock-title"></h2>
+      <p id="unlock-text"></p>
+      <p class="quip" id="unlock-quip"></p>
+      <div class="unlock-actions">
+        <button type="button" class="btn go" id="unlock-wrapped"></button>
+        <button type="button" class="btn" id="unlock-open"></button>
+      </div>
+      <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </dialog>
+
+  <!-- Podrobnosti o příchuti ve sbírce nebo o víčku -->
+  <dialog id="info-dialog" class="sheet" aria-labelledby="info-title">
+    <header class="sheet-head">
+      <h2 id="info-title"></h2>
+      <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="info" id="info-body"></div>
+    <footer class="sheet-foot" id="info-foot"><button type="button" class="btn go" id="info-add">Zapsat</button></footer>
+  </dialog>
+
+  <!-- Nové víčko, splněná výzva nebo level -->
+  <dialog id="reward-dialog" class="unlock reward" aria-labelledby="reward-title">
+    <div class="unlock-in">
+      <canvas id="reward-fizz" aria-hidden="true"></canvas>
+      <div class="reward-show" id="reward-show" aria-hidden="true"></div>
+      <h2 id="reward-title"></h2>
+      <ul class="reward-list" id="reward-list"></ul>
+      <div class="unlock-actions"><button type="button" class="btn go" data-close>Paráda</button></div>
+    </div>
+  </dialog>
+
+  <!-- Wrapped: celý rok jako série obrazovek, kreslí je js/wrapped.js -->
+  <dialog id="wrapped-dialog" class="wrapped" aria-label="Wrapped">
+    <div class="wr" tabindex="-1">
+      <div class="wr-stage"></div>
+      <p class="wr-say" aria-live="polite"></p>
+      <div class="wr-progress" role="group" aria-label="Obrazovky"></div>
+      <button type="button" class="btn icon wr-close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="wr-nav">
+        <button type="button" class="btn icon wr-prev" aria-label="Zpět"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" class="btn icon wr-next" aria-label="Další"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden><span></span><button type="button" class="link" hidden></button></div>
+
+  <script src="js/db.js"></script>
+  <script src="js/words.js"></script>
+  <script src="js/flavors.js"></script>
+  <script src="js/photo.js"></script>
+  <script src="js/fizz.js"></script>
+  <script src="js/progress.js"></script>
+  <script src="js/quips.js"></script>
+  <script src="js/morph.js"></script>
+  <script src="js/wrapped.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

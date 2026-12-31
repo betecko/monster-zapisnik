@@ -1,0 +1,177 @@
+/* Postup: level, výzvy, sbírka, víčka a oslava odměn. */
+
+/* ---------- Kov a kapalina ---------- */
+
+.lid {
+  --size: 76px;
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  /* nesplněné: obruč ukazuje, kolik je hotovo */
+  background: conic-gradient(var(--c) calc(var(--part) * 1%), rgb(255 255 255 / .13) 0);
+  color: var(--ink-3);
+}
+.lid::before { content: ""; position: absolute; inset: 6%; border-radius: 50%; background: #11181a; }
+.lid > * { position: relative; }
+.lid svg { width: 42%; height: 42%; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.lid b { font-family: var(--tight); font-size: calc(var(--size) * .42); font-weight: 700; line-height: 1; }
+.lid b.long { font-size: calc(var(--size) * .33); }
+.lid.done {
+  background: conic-gradient(from 20deg, #f4f7f8, #79868d 40deg, #eef2f4 80deg, #8b979d 135deg, #fbfcfd 190deg, #707c82 235deg, #e6ebee 290deg, #929da3 330deg, #f4f7f8);
+  box-shadow: 0 8px 18px rgb(0 0 0 / .5), 0 0 26px -6px var(--c);
+  color: #0b0f0c;
+}
+.lid.done::before { inset: 11%; background: radial-gradient(circle at 34% 24%, rgb(255 255 255 / .6), transparent 48%), var(--c); box-shadow: inset 0 2px 5px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .55); }
+
+/* tajná víčka: duhový kov, a dokud nejsou, jen čárkovaný obrys */
+.lid.secret.done { background: conic-gradient(from 20deg, #ffe27a, #ff9ad5 55deg, #a9b8ff 115deg, #8ef0ff 170deg, #a8ffc4 225deg, #fff3a0 285deg, #ffb27a 325deg, #ffe27a); box-shadow: 0 8px 18px rgb(0 0 0 / .5), 0 0 34px -4px var(--c); }
+.lid.secret:not(.done) { background: none; border: 2px dashed rgb(255 255 255 / .34); }
+.lid.secret:not(.done)::before { inset: 5px; background: radial-gradient(circle at 34% 24%, rgb(255 255 255 / .14), transparent 60%), #11181a; }
+.lid.secret:not(.done) b { font-size: calc(var(--size) * .5); color: var(--ink); }
+
+.tank { display: block; overflow: visible; }
+.tank .glass { fill: rgb(255 255 255 / .05); }
+.tank .rim { fill: none; stroke: rgb(255 255 255 / .55); stroke-width: 2.5; }
+.tank .shine { stroke: rgb(255 255 255 / .3); stroke-width: 6; stroke-linecap: round; }
+/* hladina se chvíli vlní a pak se uklidní, ať to zbytečně nebere baterku */
+.tank .wave { fill: var(--go); animation: wave 3.6s linear 5; }
+.tank .wave.back { fill: #6b980a; animation-duration: 5.2s; animation-direction: reverse; }
+@keyframes wave { to { transform: translateX(100px); } }
+
+.xp { font-family: var(--display); font-weight: 700; color: var(--go-hi); white-space: nowrap; }
+
+/* ---------- Stránka ---------- */
+
+.top-actions [aria-current] { color: var(--ink); }
+/* na širokém displeji je přehled hned vedle kalendáře a svou záložku nemá */
+@media (min-width: 761px) { [data-page="stats"] #tab-home { color: var(--ink); } }
+.top-actions .news { position: relative; }
+.top-actions .news::after { content: ""; position: absolute; top: 9px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--go); }
+
+.progress { grid-template-columns: 360px minmax(0, 1fr); gap: 44px 56px; }
+.progress .col { display: grid; gap: 44px; }
+.progress header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.progress h2 { font-size: 25px; }
+.progress header span { flex: none; color: var(--ink-2); }
+
+.level { position: relative; isolation: isolate; display: flex; align-items: center; gap: 30px; }
+.level::before { content: ""; position: absolute; z-index: -1; left: -56px; top: 50%; width: 210px; height: 320px; margin-top: -160px; background: radial-gradient(closest-side, rgb(165 220 30 / .3), transparent); pointer-events: none; }
+.level .tank { flex: none; height: 208px; margin-left: 6px; }
+.level h1 { font-family: var(--tight); font-size: 68px; font-weight: 700; line-height: .88; letter-spacing: -.01em; }
+.level p { color: var(--ink-2); }
+.level .title { margin: 10px 0 14px; font-family: var(--display); font-size: 23px; font-weight: 600; line-height: 1.15; color: var(--ink); text-wrap: balance; }
+
+.challenges li { padding: 16px 0 18px; border-top: 1px solid var(--line); }
+.challenges li > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.challenges b { font-family: var(--display); font-size: 19px; font-weight: 600; line-height: 1.2; }
+.challenges p { margin: 3px 0 12px; color: var(--ink-2); }
+.challenges small { flex: none; min-width: 58px; font-size: 14px; color: var(--ink-2); text-align: right; }
+.challenges .done b, .challenges .done p { opacity: .62; }
+
+.segments { flex: 1; display: flex; gap: 4px; }
+.segments i { flex: 1; height: 10px; border-radius: 3px; background: rgb(255 255 255 / .14); }
+.segments i.on { background: var(--go); }
+
+/* Vitrína ze stejného materiálu jako lednice (.shelf ve style.css): světlo shora po zadní stěně, skleněná police
+   s hranou a v ní odraz. Barva příchutě je jen nádech na stěně za plechovkou a u police končí. */
+.album-shelf {
+  --stand: 119px;
+  --row: 130px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  grid-auto-rows: var(--row);
+  padding: 0 5px;
+  border-radius: 16px;
+  background:
+    linear-gradient(transparent var(--stand), rgb(236 255 246 / .9) var(--stand) calc(var(--stand) + 1px), rgb(140 185 175 / .5) calc(var(--stand) + 1px) calc(var(--stand) + 3px), #263235 calc(var(--stand) + 3px), #161e21 var(--row)) 0 0 / 100% var(--row),
+    linear-gradient(rgb(0 0 0 / .4), transparent 14px, transparent) 0 0 / 100% var(--row),
+    linear-gradient(rgb(215 255 238 / .17), rgb(215 255 238 / .05) 60%, rgb(215 255 238 / .12) var(--stand), transparent var(--stand)) 0 0 / 100% var(--row),
+    rgb(7 11 12 / .62);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), inset 0 1px 0 rgb(255 255 255 / .16);
+}
+.album-shelf button { position: relative; height: var(--stand); display: flex; align-items: flex-end; justify-content: center; padding: 0 0 10px; border: 0; border-radius: 8px; background: none; }
+.album-shelf button:focus-visible { outline-offset: -2px; }
+.album-shelf img { position: relative; height: 94px; max-width: 80%; object-fit: contain; object-position: bottom; }
+.album-shelf .have::before { content: ""; position: absolute; inset: 0; background: radial-gradient(50% 84% at 50% 100%, color-mix(in oklab, var(--tone) 85%, transparent), transparent); opacity: .34; }
+.album-shelf .have img { -webkit-box-reflect: below -1px linear-gradient(transparent 91%, rgb(0 0 0 / .5)); }
+/* neochutnané čekají jako mléčný obrys, stejný jako u plechovky, která se teprve načítá */
+.album-shelf button:not(.have) img, .info-can.missing img { filter: brightness(0) invert(1); opacity: .13; }
+.album-shelf button:active img { scale: .94; }
+
+.badges ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 26px 8px; }
+.badges button { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; padding: 4px; border: 0; border-radius: 12px; background: none; text-align: center; }
+.badges button > span:not(.lid) { margin-top: 11px; font-size: 14.5px; font-weight: 600; line-height: 1.25; color: var(--ink-2); text-wrap: balance; }
+.badges .done > span:not(.lid) { color: var(--ink); }
+.badges small { margin-top: 2px; font-size: 13.5px; color: var(--ink-2); }
+.badges button:active .lid { scale: .94; }
+
+.rules { border-top: 1px solid var(--line); }
+.rules summary { padding: 16px 0; font-weight: 600; cursor: pointer; }
+.rules dl > div, .info dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+.rules dt, .info dt { color: var(--ink-2); }
+.rules dd, .info dd { font-weight: 600; text-align: right; }
+
+/* ---------- Podrobnosti ---------- */
+
+.info { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; padding: 4px 24px 28px; overflow-y: auto; }
+.info .lid { --size: 112px; }
+.info-can { width: 104px; display: grid; place-items: center; border-radius: 14px; background: radial-gradient(70% 60% at 50% 62%, color-mix(in oklab, var(--tone) 55%, transparent), transparent); }
+.info-can img { height: 190px; max-width: 90px; object-fit: contain; }
+.info-can.missing { background: none; }
+.info p + p, .info .segments { margin-top: 12px; }
+.info .segments { flex: none; }
+.info .ok { font-weight: 600; color: var(--go-hi); }
+.info .hint { padding: 11px 14px 12px; border-radius: 12px; background: rgb(255 255 255 / .07); }
+.info .hint b { display: block; font-size: 14px; color: var(--ink-2); }
+
+/* ---------- Oslava ---------- */
+
+.reward .unlock-in { padding: calc(20px + env(safe-area-inset-top)) 24px calc(20px + var(--safe-b)); }
+.reward .unlock-in > * { flex: none; }
+/* Plechovka s levelem uprostřed a víčka v řadě před ní, ať se to vejde i na úzký telefon. */
+.reward-show { display: flex; flex-direction: column; align-items: center; }
+.reward-lids { position: relative; display: flex; justify-content: center; gap: 14px; }
+.reward-lids .lid { --size: min(92px, 25vw); }
+.reward-lids .lid:only-child { --size: 132px; }
+.reward-tank + .reward-lids { margin-top: -26px; }
+.reward-tank + .reward-lids .lid { --size: min(84px, 24vw); }
+.reward[open] :is(.reward-tank, .reward-lids .lid) { animation: flip .75s cubic-bezier(.2, 1.3, .4, 1) .15s backwards; }
+.reward[open] .reward-tank + .reward-lids .lid { animation-delay: .35s; }
+.reward[open] .reward-lids .lid:nth-child(2) { animation-delay: .45s; }
+.reward[open] .reward-lids .lid:nth-child(3) { animation-delay: .6s; }
+@keyframes flip { from { transform: perspective(700px) translateY(-46vh) rotateX(560deg) scale(.6); } }
+.reward-tank { position: relative; isolation: isolate; }
+.reward-tank::before { content: ""; position: absolute; z-index: -1; inset: -50px -70px; background: radial-gradient(closest-side, rgb(165 220 30 / .45), transparent); }
+.reward-tank .tank { height: clamp(120px, 27dvh, 236px); }
+.reward-tank b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--tight); font-size: clamp(44px, 8dvh, 68px); text-shadow: 0 2px 14px rgb(0 0 0 / .75); }
+/* hodně odměn najednou: posouvá se jen seznam, tlačítko zůstane vidět */
+.reward.unlock h2 { margin-top: clamp(14px, 3dvh, 28px); text-wrap: balance; }
+.reward .unlock-in > .reward-list { flex: 0 1 auto; min-height: 66px; overflow-y: auto; overscroll-behavior: contain; width: min(420px, 100%); margin-top: clamp(10px, 2dvh, 18px); }
+.reward .unlock-actions { margin-top: clamp(14px, 3dvh, 26px); }
+.reward-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 16px; padding: 11px 4px; border-top: 1px solid var(--line); text-align: left; }
+.reward-list small { grid-column: 1; font-size: 14px; line-height: 1.3; color: var(--ink-2); }
+.reward-list b { grid-column: 1; font-family: var(--display); font-size: 20px; line-height: 1.2; }
+.reward-list .xp { grid-area: 1 / 2 / 3 / 3; font-size: 20px; }
+
+/* ---------- Telefon ---------- */
+
+@media (max-width: 900px) {
+  .progress { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .top-actions .news::after { top: 5px; right: auto; left: calc(50% + 11px); }
+  .level { gap: 28px; }
+  .album-shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .badges ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .info { padding: 4px 18px calc(24px + var(--safe-b)); gap: 20px; }
+  .sheet-foot:not([hidden]) { background: inherit; }
+  .reward .unlock-actions .btn { min-height: 58px; }
+}
+@media (max-width: 350px) {
+  .level h1 { font-size: 56px; }
+  .level { gap: 20px; }
+}
