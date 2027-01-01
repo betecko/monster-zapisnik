@@ -14,7 +14,7 @@
 
 :root {
   color-scheme: dark;
-  --verze: 11; /* viz začátek js/app.js */
+  --verze: 12; /* viz začátek js/app.js */
 
   --bg: #0a0d0e;
   --panel: #141a1d;
@@ -716,32 +716,38 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 .night.on::after { opacity: 1; transition: opacity .7s .25s; }
 .night.on .set-text small { color: #c3cdf0; }
 .night .set-row { min-height: 88px; }
-/* Měsíc: šedá plocha s kulatou dírou, oříznutá do kolečka, takže je z ní vidět srpek. Zapnutím se díra zmenší a vyjede
-   ven (.rising). Hned za ní se stejně rozlije žlutá (taky plocha s dírou), vyskočí krátery a pak na kartě padne noc (.on). */
+/* Měsíc se vybarvuje jako ciferník po směru hodinových ručiček (.rising): šedá půlka se pootočí a zakryje výřez, pak se
+   od trojky dokola rozjede žlutá. Kruh ze dvou půlek: spodní okénko odkryje 3 až 9, horní 9 až 3, točí se jen půlkruhy
+   uvnitř. Potom padne noc, karta se rozšíří (.on) a hned vyskočí krátery. */
 .moon { position: relative; display: grid; place-items: center; }
 .moon::before { content: ""; position: absolute; left: 50%; top: 50%; z-index: -1; width: 300px; height: 260px; margin: -130px 0 0 -150px; background: radial-gradient(closest-side, rgb(255 236 170 / .32), rgb(255 236 170 / .1) 52%, transparent); opacity: 0; transition: opacity .45s; }
 .night.on .moon::before { opacity: 1; }
-.phase { position: relative; width: 41px; height: 41px; overflow: hidden; border-radius: 50%; }
-.phase > * { position: absolute; inset: 0; }
-.phase .moon-gap, .phase .moon-lit { inset: -125px; background: radial-gradient(circle, transparent 17.200px, var(--moon) 17.800px); }
-.phase .moon-gap { --moon: rgb(255 255 255 / .34); transform: translate(21px, -10.400px) scale(1); transition: transform .4s .22s cubic-bezier(.3, 0, .2, 1); }
-.phase .moon-lit { --moon: #fff3c9; transform: translate(4px, -4px) scale(1.6); transition: transform .32s .08s cubic-bezier(.4, 0, .5, 1); }
-.phase .pit { inset: auto; left: 8.900px; top: 9.900px; width: 9.200px; height: 9.200px; border-radius: 50%; background: #dcc98d; transform: scale(0); transition: transform .14s; }
-.phase .pit:nth-of-type(4) { left: 21px; top: 17.500px; width: 12px; height: 12px; }
-.phase .pit:nth-of-type(5) { left: 12.700px; top: 26.200px; width: 5.600px; height: 5.600px; }
-.phase .pit:nth-of-type(6) { left: 24.100px; top: 7.600px; width: 4.800px; height: 4.800px; }
-.night:is(.rising, .on) .moon-gap { transform: translate(27.500px, -1.500px) scale(.34); transition: none; }
-.night.rising .moon-gap { animation: wax .52s linear; }
-.night:is(.rising, .on) .moon-lit { transform: translate(27.500px, -1.500px) scale(.34); transition: transform .62s .46s cubic-bezier(.45, .1, .5, 1); }
-.night:is(.rising, .on) .pit { transform: none; transition: transform .36s 1s cubic-bezier(.3, 1.9, .5, 1); }
-.night:is(.rising, .on) .pit:nth-of-type(4) { transition-delay: 1.08s; }
-.night:is(.rising, .on) .pit:nth-of-type(5) { transition-delay: 1.16s; }
-.night:is(.rising, .on) .pit:nth-of-type(6) { transition-delay: 1.22s; }
-@keyframes wax {
-  0% { transform: translate(21px, -10.400px) scale(1); animation-timing-function: cubic-bezier(.4, 0, .6, .68); }
-  50% { transform: translate(17px, -2.300px) scale(.57); animation-timing-function: cubic-bezier(.3, .6, .6, 1); }
-  100% { transform: translate(27.500px, -1.500px) scale(.34); }
-}
+.phase { position: relative; width: 42px; height: 42px; overflow: hidden; border-radius: 50%; }
+.phase i, .phase span { position: absolute; inset: 0; }
+.phase .moon-gap { inset: -25px; background: radial-gradient(circle, transparent 17.200px, #6d6f70 17.800px); transform: translate(21px, -10.400px); }
+.phase .moon-fill { right: 50%; background: #6d6f70; transform: rotate(14deg); transform-origin: 100% 50%; transition: transform .35s .12s cubic-bezier(.4, 0, .3, 1); }
+.phase .moon-gold { opacity: 0; transition: opacity .25s; }
+.moon-gold span { overflow: hidden; }
+.moon-gold span:nth-of-type(1) { top: 50%; }
+.moon-gold span:nth-of-type(2) { bottom: 50%; }
+.moon-gold i { background: #fff3c9; }
+.moon-gold span i { transition: transform 0s .25s; }
+.moon-gold span:nth-of-type(1) i { top: -100%; bottom: 100%; transform-origin: 50% 100%; }
+.moon-gold span:nth-of-type(2) i { top: 100%; bottom: -100%; transform-origin: 50% 0; }
+.moon-gold .moon-full { opacity: 0; transition: opacity 0s .25s; }
+.phase .pit { inset: auto; left: 9.400px; top: 10.400px; width: 9.200px; height: 9.200px; border-radius: 50%; background: #dcc98d; transform: scale(0); transition: transform .14s; }
+.phase .pit:nth-of-type(4) { left: 21.500px; top: 18px; width: 12px; height: 12px; }
+.phase .pit:nth-of-type(5) { left: 13.200px; top: 26.700px; width: 5.600px; height: 5.600px; }
+.phase .pit:nth-of-type(6) { left: 24.600px; top: 8.100px; width: 4.800px; height: 4.800px; }
+.night:is(.rising, .on) .moon-fill { transform: rotate(113deg); transition: transform .5s cubic-bezier(.45, .1, .7, .8); }
+.night:is(.rising, .on) .moon-gold { opacity: 1; transition: opacity 0s .48s; }
+.night:is(.rising, .on) .moon-gold span i { transform: rotate(180deg); transition: transform .5s .48s cubic-bezier(.3, .2, .7, .7); }
+.night:is(.rising, .on) .moon-gold span:nth-of-type(2) i { transition: transform .5s .98s cubic-bezier(.3, .3, .6, 1); }
+.night:is(.rising, .on) .moon-full { opacity: 1; transition: opacity 0s 1.48s; }
+.night.on .pit { transform: none; transition: transform .36s .28s cubic-bezier(.3, 1.9, .5, 1); }
+.night.on .pit:nth-of-type(4) { transition-delay: .35s; }
+.night.on .pit:nth-of-type(5) { transition-delay: .42s; }
+.night.on .pit:nth-of-type(6) { transition-delay: .48s; }
 .night-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 14px 14px 18px; }
 .night-foot p { min-width: 0; font-weight: 600; line-height: 1.35; text-wrap: pretty; }
 .night-foot .btn { flex: none; min-height: 42px; padding: 0 16px; border-radius: 13px; background: rgb(255 255 255 / .16); color: var(--ink); }

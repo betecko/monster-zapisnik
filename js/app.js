@@ -4,7 +4,7 @@
   // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
   // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
   // když na sobě ty tři soubory závisí.
-  window.VERZE = '11';
+  window.VERZE = '12';
   try {
     if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
       sessionStorage.setItem('znovu', 'ano');
@@ -2046,7 +2046,7 @@
     const { on, copy, file, sent, trouble } = night, card = $('night'), foot = $('auto-foot'), glide = moving && !isCalm();
     if (moving === true) {
       clearTimeout(rising);
-      rising = on && glide ? setTimeout(() => { rising = 0; renderBackup('night'); }, 1500) : 0;
+      rising = on && glide ? setTimeout(() => { rising = 0; renderBackup('night'); }, 1490) : 0;
       card.classList.toggle('rising', rising > 0);
     }
     if (rising) return;

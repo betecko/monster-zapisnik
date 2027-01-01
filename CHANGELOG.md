@@ -2,6 +2,12 @@
 
 Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí appku zavřít a znovu otevřít. Zápisky při tom zůstanou.
 
+## 2. ledna 2027
+
+### Nové
+
+- **Měsíc u zálohy se vybarví dokola.** Po zapnutí se srpek po směru hodinových ručiček doplní na celé kolo a stejně dokola zežloutne. Pak se karta rozšíří a měsíci vyskočí krátery.
+
 ## 1. ledna 2027
 
 ### Nové
