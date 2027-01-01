@@ -14,7 +14,7 @@
 
 :root {
   color-scheme: dark;
-  --verze: 4; /* viz začátek js/app.js */
+  --verze: 5; /* viz začátek js/app.js */
 
   --bg: #0a0d0e;
   --panel: #141a1d;
@@ -882,24 +882,25 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 
   /* jak vypadá nadzvednutá: čiré sklo s ostrou hranou, zelený odlesk dole a stín pod sebou */
   .dock-lit { inset: 0; opacity: 0; will-change: opacity; }
-  .dock-end > .dock-lit { border-radius: 0 12.5% 12.5% 0 / 50%; background: linear-gradient(rgb(255 255 255 / .2), rgb(255 255 255 / .05) 40%, transparent 62%), linear-gradient(transparent 56%, rgb(189 241 63 / .18)); box-shadow: inset 0 0 9px rgb(255 255 255 / .16); }
-  .dock-shade { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 44% / 50%; box-shadow: 0 6px 16px 1px rgb(0 0 0 / .6); transform-origin: 0 50%; opacity: 0; will-change: transform, opacity; }
+  .dock-end > .dock-lit { border-radius: 0 99px 99px 0; background: linear-gradient(rgb(255 255 255 / .2), rgb(255 255 255 / .05) 40%, transparent 62%), linear-gradient(transparent 56%, rgb(189 241 63 / .18)); box-shadow: inset 0 0 9px rgb(255 255 255 / .16); }
+  .dock-shade { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 99px; box-shadow: 0 6px 16px 1px rgb(0 0 0 / .6); transform-origin: 0 50%; opacity: 0; will-change: transform, opacity; }
 
-  /* Tvar konců: oblouk se do vodorovna zakulacuje plynule až uprostřed bublinky, takže nahoře ani dole nemá rovný
-     úsek. Půlka bublinky je 12,5 % okénka (má čtyři záložky). Hrana je stejný oblouk o bod uvnitř a má plnou barvu,
-     ať není vidět, kde na sebe levá a pravá část navazují. Starší prohlížeč nechá obyčejné zaoblení bez hrany. */
+  /* Tvar konců je stejný jako u lišty, jen o okraj menší: --r je poloměr a --k drží oblouk kulatý.
+     Hrana je stejný oblouk o bod uvnitř a má všude plnou barvu. Poloprůhledná se tam, kde na sebe části navazují, sčítala
+     a bublinka kvůli tomu vypadala nahoře a dole uříznutá. Starší prohlížeč nechá zaoblení bez hrany. */
+  .top-actions .dock-pill { --r: calc(var(--dock) / 2 - 4px); --k: calc(var(--r) * .4477); }
   @supports (clip-path: shape(from 0 0, line to 1px 1px)) {
     .top-actions .dock-pill {
       --rim: linear-gradient(#858d90, #5a6265 46%, #545b5e);
       --rim-lit: linear-gradient(#b9bdbe, #7a8082 46%, #88a15a);
-      --rim-left: shape(from 100% 0, vline to 1px, curve to 1px 50% with calc(40% + .6px) 1px / 1px calc(20% + .6px), curve to 100% calc(100% - 1px) with 1px calc(80% - .6px) / calc(40% + .6px) calc(100% - 1px), vline to 100%, hline to 0, vline to 0, close);
-      --rim-right: shape(from 0 0, hline to 100%, vline to 100%, hline to 0, vline to calc(100% - 1px), hline to 87.5%, curve to calc(100% - 1px) 50% with calc(95% - .6px) calc(100% - 1px) / calc(100% - 1px) calc(80% - .6px), curve to 87.5% 1px with calc(100% - 1px) calc(20% + .6px) / calc(95% - .6px) 1px, hline to 0, close);
+      --rim-left: shape(from 100% 0, vline to 1px, curve to 1px 50% with calc(var(--k) + .6px) 1px / 1px calc(var(--k) + .6px), curve to 100% calc(100% - 1px) with 1px calc(100% - var(--k) - .6px) / calc(var(--k) + .6px) calc(100% - 1px), vline to 100%, hline to 0, vline to 0, close);
+      --rim-right: shape(from 0 0, hline to 100%, vline to 100%, hline to 0, vline to calc(100% - 1px), hline to calc(100% - var(--r)), curve to calc(100% - 1px) 50% with calc(100% - var(--k) - .6px) calc(100% - 1px) / calc(100% - 1px) calc(100% - var(--k) - .6px), curve to calc(100% - var(--r)) 1px with calc(100% - 1px) calc(var(--k) + .6px) / calc(100% - var(--k) - .6px) 1px, hline to 0, close);
       border-radius: 0;
-      clip-path: shape(from 12.5% 0, hline to 100%, vline to 100%, hline to 12.5%, curve to 0 50% with 5% 100% / 0 80%, curve to 12.5% 0 with 0 20% / 5% 0, close);
+      clip-path: shape(from var(--r) 0, hline to 100%, vline to 100%, hline to var(--r), curve to 0 50% with var(--k) 100% / 0 calc(100% - var(--k)), curve to var(--r) 0 with 0 var(--k) / var(--k) 0, close);
     }
-    .dock-end { border-radius: 0; clip-path: shape(from 0 0, hline to 87.5%, curve to 100% 50% with 95% 0 / 100% 20%, curve to 87.5% 100% with 100% 80% / 95% 100%, hline to 0, close); }
+    .dock-end { border-radius: 0; clip-path: shape(from 0 0, hline to calc(100% - var(--r)), curve to 100% 50% with calc(100% - var(--k)) 0 / 100% var(--k), curve to calc(100% - var(--r)) 100% with 100% calc(100% - var(--k)) / calc(100% - var(--k)) 100%, hline to 0, close); }
     .dock-pill::after, .dock-end::before, .dock-end > .dock-lit::before { content: ""; position: absolute; inset: 0; background: var(--rim); clip-path: var(--rim-right); }
-    .dock-pill::after, .dock-pill > .dock-lit { right: auto; width: 12.5%; background: var(--rim); clip-path: var(--rim-left); }
+    .dock-pill::after, .dock-pill > .dock-lit { right: auto; width: var(--r); background: var(--rim); clip-path: var(--rim-left); }
     .dock-pill > .dock-lit, .dock-end > .dock-lit::before { background: var(--rim-lit); }
     .dock-pill > .dock-lit { z-index: 1; }
   }

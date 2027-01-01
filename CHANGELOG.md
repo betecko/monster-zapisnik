@@ -21,7 +21,7 @@ Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí a
 ### Opravené
 
 - Plechovka Red Bullu v Nastavení se vybarví hned po zapnutí.
-- Bublinka ve spodní liště je kulatá dokola, nahoře a dole už nevypadá uříznutá.
+- Bublinka ve spodní liště má stejný tvar jako lišta a nahoře a dole už nevypadá uříznutá.
 - Lišta na iPhonu už mezi záložkami neskáče nahoru a dolů a nezůstává pod ní šedý pruh.
 - Podržení prstu už neoznačuje text.
 - Klepnutí na Androidu hned po přetažení bublinky se už neztratí.
