@@ -451,9 +451,11 @@
   const viewport = window.visualViewport;
   function fitKeyboard() {
     const root = document.documentElement;
-    root.classList.toggle('kb', viewport.scale < 1.05 && root.clientHeight - viewport.height > 120);
+    const was = root.classList.contains('kb'), is = viewport.scale < 1.05 && root.clientHeight - viewport.height > 120;
+    root.classList.toggle('kb', is);
     root.style.setProperty('--vh', `${Math.round(viewport.height)}px`);
     root.style.setProperty('--vt', `${Math.round(viewport.offsetTop)}px`);
+    if (is !== was) fitScreen();
   }
   if (viewport) ['resize', 'scroll'].forEach(type => viewport.addEventListener(type, fitKeyboard));
 
@@ -1493,18 +1495,34 @@
   const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   let installer = null;
 
-  // Sahá appka pod hodiny, ale dole jí kus displeje chybí? (chyba iOS, viz .short ve style.css)
-  // Jednotky svh a dvh tu iPhone počítá i s proužkem pod hodinami, na který appka nedosáhne. Výška se proto
-  // bere z pozadí, to je natažené přesně přes celou plochu.
-  function fitScreen() {
-    const root = document.documentElement, top = parseFloat(getComputedStyle(root).getPropertyValue('--safe-t')) || 0;
-    const tall = installed() && parseFloat(getComputedStyle(document.body, '::before').height) || 0;
-    if (tall) root.style.setProperty('--tall', `${tall}px`); else root.style.removeProperty('--tall');
-    const missing = screen.height - tall;
-    root.classList.toggle('short', tall > innerWidth && top > 0 && missing >= top - 3 && missing < top + 30);
+  // Appka z plochy na iPhonu dostane plochu kratší o proužek s hodinami a zbytek displeje jí systém přidá, jen když
+  // je na něj stránka dost dlouhá (chyba iOS, bugs.webkit.org/show_bug.cgi?id=313800). Spodní lišta proto na krátkém
+  // kalendáři stála výš než v dlouhém nastavení a pod ní zbyl holý pruh. Stránka je tu tak vždycky vysoká aspoň
+  // jako displej (--whole). Kdyby to systém přesto nepochopil, po chvíli se zapne .short, viz style.css.
+  // Výška se měří na pozadí, to je natažené přes celou plochu. Jednotky dvh tu počítají i s tím, co chybí.
+  const backdrop = document.querySelector('.aura');
+  let patience = 0;
+  function fitScreen(tries = 0) {
+    const root = document.documentElement, { style, classList } = root;
+    const set = (name, px) => (px ? style.setProperty(name, `${px}px`) : style.removeProperty(name));
+    const tall = installed() && backdrop.offsetHeight || 0;
+    clearTimeout(patience);
+    // s klávesnicí se plocha může dočasně zmenšit, okna pak potřebují vědět, kolik jí je doopravdy
+    if (classList.contains('kb')) { set('--tall', tall); return; }
+    const top = parseFloat(getComputedStyle(root).getPropertyValue('--safe-t')) || 0, missing = screen.height - tall;
+    const whole = navigator.standalone === true && tall > innerWidth && top > 0 && missing > -3 && missing < top + 30;
+    const cut = whole && missing >= top - 3;
+    set('--whole', whole && screen.height);
+    if (!cut || tries > 13) classList.toggle('short', cut);
+    else patience = setTimeout(fitScreen, 50, tries + 1);
+    const full = whole && !classList.contains('short');
+    set('--tall', full ? screen.height : tall);
+    set('--lack', full && cut && missing);
   }
   fitScreen();
-  ['resize', 'pageshow'].forEach(type => addEventListener(type, fitScreen));
+  ['resize', 'pageshow'].forEach(type => addEventListener(type, () => fitScreen()));
+  // přidání zbytku displeje iPhone jako změnu velikosti okna neohlásí
+  if (navigator.standalone === true) new ResizeObserver(() => fitScreen()).observe(backdrop);
 
   // Návod, jak si appku dát na plochu. Má smysl jen na telefonu a dokud tam není.
   function renderInstall() {

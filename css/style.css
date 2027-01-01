@@ -31,8 +31,8 @@
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
-/* iPhone občas appku z plochy vykreslí až pod hodiny, ale o stejný kus kratší. Zbytek dole vybarví jen barvou
-   stránky a systémový pruh je až v něm, takže místo na něj už se nenechává. Pozná to fitScreen v js/app.js. */
+/* Náhradní režim, kdyby iPhone nechal appku z plochy o kus kratší, než je displej. Zbytek dole vybarví jen barvou
+   stránky a systémový pruh je až v něm, takže místo na něj už se nenechává. Zapíná ho fitScreen v js/app.js. */
 :root.short { --safe-b: 0px; }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -688,7 +688,8 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
     --inset: var(--safe-b);
     --inset-max: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
     --dock: 66px;
-    --dock-up: max(10px, calc(var(--inset) - 12px));
+    /* --lack: kolik displeje iPhone appce hned po startu ještě nepřidal (fitScreen v js/app.js) */
+    --dock-up: calc(max(10px, var(--inset) - 12px) - var(--lack, 0px));
     /* plus s lemem má 80 px, zbytek je mezera, ať na něj zvýraznění vedle nenaráží */
     --mid: 88px;
     /* když stránka pod hodiny nesahá, plynule naváže na jednobarevný proužek nad ní */
@@ -708,7 +709,8 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
     mask: linear-gradient(#000 var(--safe-t), transparent);
     pointer-events: none;
   }
-  .page { padding: calc(18px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(var(--dock) + 38px + max(10px, var(--inset-max) - 12px)) max(16px, env(safe-area-inset-left)); }
+  /* Stránka má vždycky aspoň výšku displeje (proč, viz fitScreen v js/app.js) a delší sousední měsíc ji nenatáhne. */
+  .page { min-height: var(--whole, 100svh); overflow-y: clip; padding: calc(18px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(var(--dock) + 38px + max(10px, var(--inset-max) - 12px)) max(16px, env(safe-area-inset-left)); }
 
   /* kalendář a přehled měsíce mají každý svou záložku, název měsíce mají společný */
   .board {
@@ -760,6 +762,9 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   /* obsah se pod lištou ztrácí do tmy */
   .page::after { content: ""; position: fixed; z-index: 3; inset: auto 0 0; height: calc(var(--dock) + var(--dock-up) + 46px); background: linear-gradient(transparent, rgb(6 8 9 / .94) 64%); pointer-events: none; }
   .short .page::after { background: linear-gradient(transparent, var(--bg) 64%); }
+
+  /* lišta se ukáže, až když ji appka umí postavit na místo */
+  body:not([data-page]) :is(.top-actions, .plus) { visibility: hidden; }
 
   .top-actions .dock-pill {
     --slot: 0;
