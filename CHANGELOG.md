@@ -6,7 +6,7 @@ Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí a
 
 ### Nové
 
-- **Automatická záloha.** Zapneš ji v Nastavení a hned se ti do telefonu uloží soubor. Každý den ve 3 ráno pak appka udělá novou zálohu, a když je zrovna zavřená, udělá ji při dalším otevření. Na Androidu a na počítači soubor přepíše sama, na iPhonu to potvrdíš jedním klepnutím. Kdybys o zápisky přišel/a, soubor jen načteš a pokračuješ dál. Měsíc u přepínače se při zapnutí dobarví do úplňku a na kartě padne noc.
+- **Automatická záloha.** Zapneš ji v Nastavení a hned se ti do telefonu uloží soubor. Každý den ve 3 ráno pak appka udělá novou zálohu, a když je zrovna zavřená, udělá ji při dalším otevření. Na Androidu a na počítači soubor přepíše sama, na iPhonu to potvrdíš jedním klepnutím. Kdybys o zápisky přišel/a, soubor jen načteš a pokračuješ dál. Měsíc u přepínače se při zapnutí dobarví do úplňku, vyskočí mu krátery a na kartě padne noc.
 - **Přehlednější Nastavení.** Je rozdělené na Lednici, Zálohu a Vzhled.
 - **Kofein.** U každého Monsteru i Red Bullu je napsané, kolik má miligramů kofeinu: v lednici při přidávání i ve sbírce. Ve Wrapped přibyla obrazovka s kofeinem za celý rok. Ukáže ho jako srdeční monitor, kde je každý měsíc jeden tep, a přepočítá ho na espressa.
 - **Skrytá útrata.** Kolik stál měsíc i celý rok, je v Přehledu schované za tečkami. Klepnutím na kartu Utraceno se částky ukážou, dalším klepnutím nebo odchodem z Přehledu se zase schovají.
