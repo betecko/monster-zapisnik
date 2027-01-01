@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="cs" data-verze="7">
+<html lang="cs" data-verze="8">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
@@ -63,35 +63,62 @@
 
     <main id="settings" class="settings" hidden>
       <h1>Nastavení</h1>
-      <button type="button" class="set-row" id="open-flavors">
-        <span class="set-cans" id="set-cans" aria-hidden="true"></span>
-        <span class="set-text"><b>Příchutě</b><small id="set-flavors"></small></span>
-        <svg class="more" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-      </button>
-      <label class="set-row">
-        <span class="set-cans" id="redbull-can" aria-hidden="true"></span>
-        <span class="set-text"><b>Red Bull</b><small id="redbull-note"></small></span>
-        <input type="checkbox" class="switch bull" id="redbull" aria-describedby="redbull-note">
-      </label>
-      <label class="set-row">
-        <span class="set-text"><b>Animace a efekty</b><small id="motion-note" hidden>V systému máš animace vypnuté. Tady je můžeš zapnout jen pro tuhle appku.</small></span>
-        <input type="checkbox" class="switch" id="motion">
-      </label>
+
+      <h2>Lednice</h2>
+      <div class="set-group">
+        <button type="button" class="set-row" id="open-flavors">
+          <span class="set-pic" id="set-cans" aria-hidden="true"></span>
+          <span class="set-text"><b>Příchutě</b><small id="set-flavors"></small></span>
+          <svg class="more" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <label class="set-row">
+          <span class="set-pic" id="redbull-can" aria-hidden="true"></span>
+          <span class="set-text"><b>Red Bull</b><small id="redbull-note"></small></span>
+          <input type="checkbox" class="switch bull" id="redbull" aria-describedby="redbull-note">
+        </label>
+      </div>
+
       <section class="set-card" id="install" hidden>
         <h2>Na plochu telefonu</h2>
         <p id="install-text"></p>
         <button type="button" class="btn go" id="install-go" hidden>Přidat na plochu</button>
       </section>
-      <section class="set-card">
-        <h2>Záloha</h2>
-        <p>Zápisky jsou uložené jen v tomhle zařízení. Když vymažeš data prohlížeče, zmizí. Ulož si je občas do souboru, stejným souborem je přeneseš i do jiného telefonu nebo počítače.</p>
-        <button type="button" class="btn go" id="export">Uložit zálohu</button>
-        <span class="drop">
-          <input id="import" type="file" accept=".json,application/json" aria-describedby="import-error">
-          <span aria-hidden="true"><b>Načíst zálohu</b> ze souboru. Přidá se k tomu, co tu už máš.</span>
+
+      <h2>Záloha</h2>
+      <!-- Noc na kartě: vypnutá má jen srpek, zapnutá úplněk a hvězdy -->
+      <div class="night" id="night">
+        <label class="set-row">
+          <span class="set-pic moon" aria-hidden="true">
+            <svg viewBox="0 0 56 56"><path d="M34 8.500A20.500 20.500 0 1 0 47.500 35 17.500 17.500 0 0 1 34 8.500Z"/></svg>
+            <svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="20.500"/><g><circle cx="21" cy="22" r="4.600"/><circle cx="34.500" cy="31" r="6"/><circle cx="23" cy="36.500" r="2.800"/><circle cx="34" cy="17.500" r="2.400"/></g></svg>
+          </span>
+          <span class="set-text"><b>Automatická záloha</b><small id="auto-note"></small></span>
+          <input type="checkbox" class="switch" id="auto" aria-describedby="auto-note">
+        </label>
+        <div class="night-foot" id="auto-foot" hidden><p id="auto-last" role="status"></p><button type="button" class="btn" id="auto-go"></button></div>
+      </div>
+      <div class="set-group">
+        <button type="button" class="set-row" id="export">
+          <span class="set-pic"><span class="set-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 20h14"/></svg></span></span>
+          <span class="set-text"><b id="export-title"></b><small id="export-note"></small></span>
+        </button>
+        <span class="set-row pick">
+          <input id="import" type="file" accept=".json,application/json" aria-label="Načíst zálohu ze souboru" aria-describedby="import-error">
+          <span class="set-pic"><span class="set-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.500v-11M7.500 9 12 4.500 16.500 9M5 20h14"/></svg></span></span>
+          <span class="set-text" aria-hidden="true"><b>Načíst zálohu</b><small>Přidá se k&nbsp;tomu, co tu už máš.</small></span>
         </span>
-        <p class="error" id="import-error" role="alert"></p>
-      </section>
+      </div>
+      <p class="error" id="import-error" role="alert"></p>
+      <p class="set-note" id="backup-note"></p>
+
+      <h2>Vzhled</h2>
+      <div class="set-group">
+        <label class="set-row">
+          <span class="set-pic"><span class="set-icon star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 3c.9 5.200 2.600 6.900 7.800 7.800-5.200.9-6.900 2.600-7.800 7.800-.9-5.200-2.600-6.900-7.800-7.800 5.200-.9 6.900-2.600 7.800-7.800ZM18.500 14.500c.4 2.400 1.200 3.200 3.600 3.600-2.400.4-3.200 1.200-3.600 3.600-.4-2.400-1.200-3.200-3.600-3.600 2.400-.4 3.200-1.200 3.600-3.600Z"/></svg></span></span>
+          <span class="set-text"><b>Animace a efekty</b><small id="motion-note" hidden>V&nbsp;systému máš animace vypnuté. Tady je můžeš zapnout jen pro tuhle appku.</small></span>
+          <input type="checkbox" class="switch" id="motion">
+        </label>
+      </div>
       <p class="credit" lang="en">created by beteck0</p>
     </main>
   </div>
@@ -257,6 +284,7 @@
   <div class="toast" id="toast" role="status" hidden><span></span><button type="button" class="link" hidden></button></div>
 
   <script src="js/db.js"></script>
+<script src="js/backup.js"></script>
   <script src="js/words.js"></script>
   <script src="js/flavors.js"></script>
   <script src="js/photo.js"></script>

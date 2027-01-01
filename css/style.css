@@ -14,7 +14,7 @@
 
 :root {
   color-scheme: dark;
-  --verze: 7; /* viz začátek js/app.js */
+  --verze: 8; /* viz začátek js/app.js */
 
   --bg: #0a0d0e;
   --panel: #141a1d;
@@ -656,24 +656,82 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 
 /* ---------- Záloha, oznámení ---------- */
 
-.settings { gap: 14px; max-width: 620px; }
-.settings h1 { margin-bottom: 8px; font-family: var(--tight); font-size: clamp(46px, 6.6vw, 72px); font-weight: 700; line-height: .86; letter-spacing: -.01em; }
-.set-row, .set-card { width: 100%; padding: 16px 18px; border: 0; border-radius: 18px; background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .06)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), inset 0 1px 0 rgb(255 255 255 / .1); text-align: left; }
-.set-row { display: flex; align-items: center; gap: 16px; min-height: 72px; cursor: pointer; }
-@media (hover: hover) { .set-row:hover { background: linear-gradient(rgb(255 255 255 / .15), rgb(255 255 255 / .1)); } }
-.set-row:active { background: linear-gradient(rgb(255 255 255 / .16), rgb(255 255 255 / .12)); }
+.settings { gap: 12px; max-width: 620px; }
+.settings h1 { font-family: var(--tight); font-size: clamp(46px, 6.6vw, 72px); font-weight: 700; line-height: .86; letter-spacing: -.01em; }
+.settings > h2 { margin: 20px 4px 0; font-size: 22px; line-height: 1.1; }
+.set-group, .set-card, .night { width: 100%; border-radius: 22px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), inset 0 1px 0 rgb(255 255 255 / .1); }
+.set-group, .set-card { background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .06)); }
+.set-group { overflow: hidden; }
+/* Všechny řádky mají vlevo stejně široký sloupec na obrázek, texty pod sebou pak lícují. */
+.set-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 18px 12px 14px; border: 0; background: none; text-align: left; cursor: pointer; }
+.set-row + .set-row::before { content: ""; position: absolute; top: 0; left: 88px; right: 0; height: 1px; background: rgb(255 255 255 / .09); }
+@media (hover: hover) { .set-group .set-row:hover { background: rgb(255 255 255 / .05); } }
+.set-group .set-row:active { background: rgb(255 255 255 / .08); }
+.set-row:focus-visible, .set-row:has(:focus-visible) { outline: 3px solid var(--go); outline-offset: -4px; border-radius: 20px; }
+.set-row :focus-visible { outline: 0; }
 .set-text { flex: 1; min-width: 0; }
 .set-text > * { display: block; }
 .set-text b { font-family: var(--display); font-size: 20px; line-height: 1.2; }
-.set-text small { margin-top: 2px; font-size: 14.5px; line-height: 1.35; color: var(--ink-2); }
-.set-cans { flex: none; display: flex; margin: -6px 0; }
-.set-cans img { height: 74px; filter: drop-shadow(0 4px 5px rgb(0 0 0 / .5)); }
-.set-cans img + img { margin-left: -9px; }
+.set-text small { margin-top: 2px; font-size: 14.5px; line-height: 1.35; color: var(--ink-2); text-wrap: pretty; overflow-wrap: anywhere; }
+.set-pic { flex: none; display: flex; align-items: center; justify-content: center; width: 60px; }
+.set-pic img { height: 62px; filter: drop-shadow(0 4px 5px rgb(0 0 0 / .5)); }
+.set-pic img + img { margin-left: -7px; }
+.set-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; background: linear-gradient(rgb(255 255 255 / .2), rgb(255 255 255 / .07)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 3px 8px rgb(0 0 0 / .28); }
+.set-icon svg { width: 24px; height: 24px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.set-icon.star svg { fill: var(--ink); stroke: none; }
+/* záloha čeká na uložení */
+.due .set-icon { background: linear-gradient(var(--go-hi), var(--go)); }
+.due .set-icon svg { stroke: var(--go-ink); }
 .more { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--ink-2); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.set-card { display: flex; flex-direction: column; gap: 14px; padding: 20px 18px; }
+@media (max-width: 380px) {
+  .set-row { gap: 10px; }
+  .set-row + .set-row::before { left: 78px; }
+  .set-pic { width: 54px; }
+  .set-pic img { height: 56px; }
+  .set-text b { font-size: 19px; }
+}
+.pick input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.set-note { margin: 0 4px; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+.settings .error { margin: 0 4px; }
+.settings .error:empty { display: none; }
+.set-card { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; padding: 20px 18px; }
 .set-card h2 { font-size: 21px; }
 .set-card p { color: var(--ink-2); }
-.set-card p.error { color: var(--bad); }
+
+/* Automatická záloha: zapnutím na kartě padne noc. Vrstvy jen mění průhlednost, to telefon zvládne plynule. */
+.night { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .06)); }
+.night::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(1.2px 1.2px at 25% 9%, #fff, transparent), radial-gradient(1px 1px at 44% 9%, rgb(255 255 255 / .8), transparent),
+    radial-gradient(1.5px 1.5px at 63% 13%, #fff, transparent), radial-gradient(1px 1px at 75% 7%, rgb(255 255 255 / .7), transparent),
+    radial-gradient(1.2px 1.2px at 94% 12%, #fff, transparent), radial-gradient(1px 1px at 4% 11%, rgb(255 255 255 / .8), transparent),
+    radial-gradient(1.2px 1.2px at 97% 57%, rgb(255 255 255 / .8), transparent), radial-gradient(1px 1px at 52% 63%, rgb(255 255 255 / .8), transparent),
+    radial-gradient(1.5px 1.5px at 83% 95%, #fff, transparent), radial-gradient(1px 1px at 55% 95%, rgb(255 255 255 / .7), transparent),
+    radial-gradient(150px 130px at 44px 44px, rgb(255 236 170 / .26), transparent),
+    linear-gradient(165deg, #27408f, #16235a 48%, #101a3c);
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), inset 0 1px 0 rgb(255 255 255 / .18);
+  opacity: 0;
+  transition: opacity .45s;
+}
+.night.on::before { opacity: 1; }
+.night.on .set-text small { color: #c3cdf0; }
+.night .set-row { min-height: 88px; }
+.moon { display: grid; }
+.moon svg { grid-area: 1 / 1; justify-self: center; width: 56px; height: 56px; transition: opacity .35s, translate .5s cubic-bezier(.3, 1.3, .5, 1); }
+.moon svg:first-child { fill: rgb(255 255 255 / .34); }
+.moon svg:last-child { fill: #fff3c9; opacity: 0; translate: 0 16px; }
+.moon g { fill: #dcc98d; }
+.night.on .moon svg:first-child { opacity: 0; }
+.night.on .moon svg:last-child { opacity: 1; translate: 0 0; }
+.night-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 14px 14px 18px; }
+.night-foot p { min-width: 0; font-weight: 600; line-height: 1.35; text-wrap: pretty; }
+.night-foot .btn { flex: none; min-height: 42px; padding: 0 16px; border-radius: 13px; background: rgb(255 255 255 / .16); color: var(--ink); }
+.night-foot .btn:active { background: rgb(255 255 255 / .26); }
 .credit { margin-top: 10px; color: var(--ink-3); font: italic 600 16px/1.3 var(--display); letter-spacing: .02em; text-align: center; }
 
 .switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 56px; height: 32px; margin: 0; border-radius: 16px; background: rgb(255 255 255 / .2); cursor: pointer; transition: background .2s; }
@@ -682,7 +740,7 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 .switch:checked::before { transform: translateX(24px); }
 .switch.bull:checked { background: #3b78f0; }
 /* Barevná plechovka leží přes šedou a jen se prolíná. Přechod mezi filtry by Safari nepřekreslilo. */
-#redbull-can { display: grid; }
+#redbull-can { display: grid; justify-items: center; }
 #redbull-can img { grid-area: 1 / 1; margin: 0; transition: opacity .25s; }
 #redbull-can img:first-child { filter: grayscale(.9); opacity: 0; }
 #redbull-can.off img { opacity: 0; }

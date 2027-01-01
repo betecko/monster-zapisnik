@@ -4,7 +4,7 @@
   // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
   // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
   // když na sobě ty tři soubory závisí.
-  window.VERZE = '7';
+  window.VERZE = '8';
   try {
     if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
       sessionStorage.setItem('znovu', 'ano');
@@ -308,6 +308,7 @@
     renderGate();
     renderProgress();
     if (pageNow() === 'settings') renderSettings();
+    followFile();
     justAdded = null;
     finishLater(200);
   }
@@ -1842,6 +1843,7 @@
     $('redbull-note').textContent = bullNote(on, count);
     if (!$('redbull-can').firstChild) $('redbull-can').append(...[1, 2].map(() => can(flavor('redbull-original'))));
     renderInstall();
+    renderBackup();
   }
 
   // ---------- Telefon ----------
@@ -1904,19 +1906,153 @@
 
   // ---------- Záloha ----------
 
-  $('export').addEventListener('click', async () => {
-    const data = { app: 'monster-zapisnik', version: 1, exportedAt: new Date().toISOString(), entries, flavors: [...saved.values()] };
-    const name = `monster-zapisnik-${todayKey()}.json`;
-    const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+  // Každý den o půlnoci se zápisky samy odloží (js/backup.js). Zavřená appka na telefonu nic spustit nemůže, takže se
+  // půlnoc dohání při otevření. Mezitím nikdo nic zapsat nemohl, kopie je tedy stejná, jako by vznikla o půlnoci.
+  // K tomu soubor: na Androidu a na počítači ho appka přepisuje sama, iPhone pustí zálohu do Souborů jen na klepnutí.
+  const AUTO_KEY = 'monster-zapisnik-zaloha';
+  // copy = kopie z půlnoci, file = soubor, do kterého se smí psát, sent = co je venku v souboru, trouble = proč zápis nejde
+  const night = { on: recall(AUTO_KEY) === 'ano', copy: null, file: null, sent: null, trouble: null, busy: false };
+  const own = () => [...saved.values()];
+  const records = n => `${n} ${plural(n, 'zápisek', 'zápisky', 'zápisků')}`;
+  const sinceDay = key => {
+    const now = new Date(), yesterday = keyOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+    return key === todayKey() ? 'z\u00a0dneška' : key === yesterday ? 'ze včerejška' : `z\u00a0${fmtDate.format(dateOf(key))}`;
+  };
+  const keep = (key, value) => Backup.put(key, value).catch(err => console.warn(err));
+  function markSent(mark) { night.sent = { day: todayKey(), mark }; keep('soubor-stav', night.sent); }
+
+  // Kopie z půlnoci. Vrátí true, když vznikla nová. Prázdný zápisník nesmí přepsat zálohu, ve které něco je.
+  async function midnight(force = false) {
+    if (!night.on || night.busy || !entries.length || (!force && night.copy?.day === todayKey())) return false;
+    night.busy = true;
+    try {
+      const [list, flavors] = await Promise.all([Db.all('entries'), Db.all('flavors')]);
+      if (!list.length) return false;
+      const copy = { day: todayKey(), count: list.length, text: Backup.pack(list, flavors) };
+      await Backup.put('kopie', copy);
+      night.copy = copy;
+      return true;
+    } catch (err) {
+      console.warn(err);
+      return false;
+    } finally {
+      night.busy = false;
+    }
+  }
+
+  // Soubor drží krok se zápisky: přepíše se o půlnoci a krátce po každé změně, ať v něm po zavření appky nic nechybí.
+  let writing = Promise.resolve(), following = 0;
+  const toFile = () => (writing = writing.then(async () => {
+    if (!night.on || !night.file || !entries.length) return;
+    const mark = Backup.mark(entries, own());
+    if (!night.trouble && night.sent?.mark === mark && night.sent.day === todayKey()) return;
+    const done = await Backup.write(night.file, Backup.pack(entries, own()));
+    night.trouble = done === 'ok' ? null : done;
+    if (done === 'ok') markSent(mark);
+    renderBackup();
+  }).catch(err => console.warn(err)));
+  function followFile() {
+    if (!night.file) return;
+    clearTimeout(following);
+    following = setTimeout(toFile, 1200);
+  }
+
+  // Po půlnoci se ozve, jen když je potřeba klepnout: na iPhonu pro uložení do Souborů, jinde když chybí povolení.
+  async function dailyBackup() {
+    const fresh = await midnight();
+    await toFile();
+    if (pageNow() === 'settings') renderBackup();
+    if (!fresh || openDialogs().length || !$('toast').hidden) return;
+    if (night.file) { if (night.trouble) toast('Záloha teď nemůže do souboru.', { label: night.trouble === 'ask' ? 'Povolit' : 'Vybrat soubor', run: fixFile }); }
+    else if (night.sent?.mark !== Backup.mark(entries, own())) toast('Dnešní záloha je připravená.', { label: isApple ? 'Uložit do Souborů' : 'Uložit', run: saveBackup });
+  }
+  async function wakeBackup() {
+    try { [night.copy, night.file, night.sent] = (await Promise.all(['kopie', 'soubor', 'soubor-stav'].map(Backup.get))).map(x => x || null); } catch (err) { console.warn(err); }
+    if (pageNow() === 'settings') renderBackup();
+    await dailyBackup();
+  }
+
+  async function fixFile() {
+    try {
+      if (night.trouble === 'ask') {
+        if (await night.file.requestPermission({ mode: 'readwrite' }) !== 'granted') return;
+      } else {
+        night.file = await Backup.pick();
+        keep('soubor', night.file);
+      }
+    } catch { return; }
+    night.trouble = null;
+    night.sent = null;
+    await toFile();
+    if (!night.trouble) toast(`Záloha je zase v\u00a0souboru ${night.file.name}.`);
+  }
+
+  $('auto').addEventListener('change', async e => {
+    const on = e.target.checked;
+    let file = null;
+    if (on && Backup.canPick()) {
+      // výběr staršího souboru ho rovnou vyprázdní, proto ne, dokud není co do něj dát
+      if (!entries.length) { e.target.checked = false; toast('Zatím není co ukládat. Nejdřív něco zapiš, nebo načti starší zálohu.'); return; }
+      try { file = await Backup.pick(); } catch (err) { if (err.name === 'AbortError') { e.target.checked = false; return; } console.warn(err); }
+    }
+    Object.assign(night, { on, file, trouble: null });
+    if (file) night.sent = null;
+    remember(AUTO_KEY, on ? 'ano' : 'ne');
+    if (on) { await midnight(true); navigator.storage?.persist?.().catch(() => {}); }
+    renderBackup(true);
+    if (file) keep('soubor', file); else Backup.remove('soubor').catch(() => {});
+    toFile();
+  });
+
+  // Uložení klepnutím. Musí začít hned v klepnutí, jinak ho iPhone odmítne.
+  async function saveBackup() {
+    const name = night.on ? Backup.FILE : `monster-zapisnik-${todayKey()}.json`;
+    const file = new File([Backup.pack(entries, own())], name, { type: 'application/json' }), mark = Backup.mark(entries, own());
+    const done = () => { if (!night.file) markSent(mark); renderBackup(); };
     // Appka na ploše iPhonu soubory stahovat neumí, nabídne místo toho „Uložit do Souborů“.
     if (isApple && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file] }); done(); return; } catch (err) { if (err.name === 'AbortError') return; }
     }
     const url = URL.createObjectURL(file);
     h('a', { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+    done();
     toast(`Záloha uložena: ${entries.length} ${plural(entries.length, 'záznam', 'záznamy', 'záznamů')}.`);
-  });
+  }
+  $('export').addEventListener('click', saveBackup);
+
+  function openRestore() {
+    const { day, count, text } = night.copy;
+    showInfo(`Záloha ${sinceDay(day)}`, [h('div', { class: 'info-all' },
+      h('p', {}, `Je v\u00a0ní ${records(count)}. Vrátí zápisky, které se od té doby smazaly nebo změnily. Co přibylo potom, zůstane.`),
+      h('button', { type: 'button', class: 'btn go', onclick: () => { $('info-dialog').close(); loadBackup(JSON.parse(text)); } }, 'Načíst zálohu'))]);
+  }
+  $('auto-go').addEventListener('click', () => (night.trouble ? fixFile() : openRestore()));
+
+  // moving = právě se přepnul přepínač, karta se má plynule roztáhnout nebo stáhnout
+  function renderBackup(moving = false) {
+    const { on, copy, file, sent, trouble } = night, card = $('night'), foot = $('auto-foot'), glide = moving && !isCalm();
+    const below = glide ? [...$('settings').children].slice([...$('settings').children].indexOf(card) + 1).filter(el => el.offsetParent) : [];
+    const was = below.map(el => el.offsetTop), tall = card.offsetHeight;
+    $('auto').checked = on;
+    card.classList.toggle('on', on);
+    $('auto-note').textContent = !on ? 'Každý den o\u00a0půlnoci uloží zápisky do souboru.' : file ? `Každý den o\u00a0půlnoci do ${file.name}` : 'Každý den o\u00a0půlnoci.';
+    foot.hidden = !on;
+    $('auto-last').textContent = trouble === 'ask' ? 'Do souboru teď nesmím psát, povol to prosím znovu.' : trouble ? 'Do souboru se nepovedlo zapsat. Vyber ho prosím znovu.'
+      : copy ? `Poslední je ${sinceDay(copy.day)}, ${records(copy.count)}.` : 'Zatím není co ukládat.';
+    $('auto-go').textContent = trouble === 'ask' ? 'Povolit' : trouble ? 'Vybrat' : 'Načíst';
+    $('auto-go').hidden = !trouble && !copy;
+    const fresh = sent?.mark === Backup.mark(entries, own());
+    $('export-title').textContent = isApple ? 'Uložit do Souborů' : 'Uložit zálohu';
+    $('export-note').textContent = file ? 'Navíc do dalšího souboru.' : !sent ? (on ? 'Zatím žádná uložená není.' : 'Jeden soubor se vším, co tu máš.') : fresh ? 'Poslední uložená má všechno.' : `Uložená je ${sinceDay(sent.day)}, už v\u00a0ní něco chybí.`;
+    $('export').classList.toggle('due', on && !file && !fresh && entries.length > 0);
+    $('backup-note').textContent = !on ? 'Zápisky jsou uložené jen v\u00a0tomhle zařízení. Zálohou je zachráníš, když o\u00a0ně přijdeš, a\u00a0přeneseš i\u00a0do jiného telefonu.'
+      : `Když je appka o\u00a0půlnoci zavřená, záloha se udělá hned, jak ji otevřeš.${file ? '' : isApple ? ' Do Souborů ji iPhone pustí jen na tvoje klepnutí, proto ti ji appka sama nabídne.' : ' Do souboru ji tenhle prohlížeč pustí jen na tvoje klepnutí, proto ti ji appka sama nabídne.'}`;
+    if (!glide) return;
+    const by = card.offsetHeight - tall, pace = { duration: 320, easing: GLIDE };
+    if (by > 0) { card.animate([{ clipPath: `inset(0 0 ${by}px round 22px)` }, { clipPath: 'inset(0 0 0 round 22px)' }], pace); foot.animate([{ opacity: 0 }, { opacity: 1 }], pace); }
+    below.forEach((el, i) => { const from = was[i] - el.offsetTop; if (from) el.animate([{ translate: `0 ${from}px` }, { translate: '0 0' }], pace); });
+  }
 
   const text = (v, max) => (typeof v === 'string' && v.trim() ? v.slice(0, max) : null);
   const cleanEntry = e => (e && text(e.id, 80) && text(e.flavorId, 80) && isDateKey(e.date) ? {
@@ -1941,6 +2077,10 @@
     let data = null;
     try { data = JSON.parse(await file.text()); } catch { /* řeší se níž */ }
     e.target.value = '';
+    loadBackup(data);
+  });
+
+  async function loadBackup(data) {
     if (data?.app !== 'monster-zapisnik' || !Array.isArray(data.entries) || !Array.isArray(data.flavors)) {
       $('import-error').textContent = 'Tohle není záloha z Monster zápisníku. Vyber soubor, který začíná na monster-zapisnik.';
       return;
@@ -1962,7 +2102,7 @@
     }
     const skipped = data.entries.length - good.length;
     toast(`Záloha načtena, nových záznamů: ${added}.${skipped ? ` Poškozených přeskočeno: ${skipped}.` : ''}`);
-  });
+  }
 
   // ---------- Start ----------
 
@@ -1989,9 +2129,10 @@
     if (checkDay() || stamp() !== was || broken.size) render();
     celebrate();
     greetRewards();
+    dailyBackup();
   });
   // Půlnoc může přijít i do otevřené appky, hlavně ta silvestrovská.
-  setInterval(() => { if (!document.hidden && checkDay()) { render(); celebrate(); } }, 15000);
+  setInterval(() => { if (!document.hidden && checkDay()) { render(); celebrate(); } if (night.on && night.copy?.day !== todayKey()) dailyBackup(); }, 15000);
 
   // Ikona appky na Androidu nabízí po podržení rovnou zápis.
   function openShortcut() {
@@ -2001,7 +2142,7 @@
   }
 
   showPage(history.state?.page);
-  reload().then(() => { render(); celebrate(); greetRewards(); openShortcut(); setTimeout(warmUp, 600); goOffline(); }, err => {
+  reload().then(() => { render(); celebrate(); greetRewards(); openShortcut(); wakeBackup(); setTimeout(warmUp, 600); goOffline(); }, err => {
     console.error(err);
     $('storage-alert').hidden = false;
     $('storage-alert').textContent = 'Prohlížeč tady nedovolí ukládat data, takže by se zápisky ztratily. Otevři appku v běžném (ne anonymním) okně.';

@@ -5,7 +5,7 @@ const PICTURES = 'monster-zapisnik-obrazky';
 
 const FILES = [
   './', 'manifest.webmanifest', 'css/style.css', 'css/wrapped.css', 'css/progress.css',
-  'js/db.js', 'js/words.js', 'js/flavors.js', 'js/photo.js', 'js/fizz.js', 'js/progress.js', 'js/quips.js', 'js/morph.js', 'js/wrapped.js', 'js/app.js',
+  'js/db.js', 'js/backup.js', 'js/words.js', 'js/flavors.js', 'js/photo.js', 'js/fizz.js', 'js/progress.js', 'js/quips.js', 'js/morph.js', 'js/wrapped.js', 'js/app.js',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 // obrázky plechovek a písmo se nemění, stačí je stáhnout jednou

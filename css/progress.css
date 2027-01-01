@@ -124,6 +124,8 @@
 .info-can.missing { background: none; }
 .info p + p, .info .segments { margin-top: 12px; }
 .info .segments { flex: none; }
+.info-all { grid-column: 1 / -1; }
+.info-all .btn { width: 100%; min-height: 56px; margin-top: 20px; border-radius: 14px; font-size: 18px; }
 .info .ok { font-weight: 600; color: var(--go-hi); }
 .info .hint { padding: 11px 14px 12px; border-radius: 12px; background: rgb(255 255 255 / .07); }
 .info .hint b { display: block; font-size: 14px; color: var(--ink-2); }

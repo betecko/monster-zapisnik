@@ -30,7 +30,7 @@ Osobní zápisník vypitých energeťáků do mobilu. Klepneš na plus, vybereš
 
 Jen v tvém zařízení. Nikam se neposílají, není tu žádný účet ani server.
 
-Když smažeš data prohlížeče, zmizí i zápisky. Občas si proto v **Nastavení** ulož zálohu. Stejným souborem je přeneseš i do jiného telefonu.
+Když smažeš data prohlížeče, zmizí i zápisky. Zapni si proto v **Nastavení** automatickou zálohu: každý den o půlnoci (nebo při prvním otevření potom) uloží všechno do jednoho souboru. Na iPhonu uložení do Souborů potvrdíš klepnutím. Stejným souborem zápisky přeneseš i do jiného telefonu.
 
 ## Pro zvědavé
 
@@ -44,6 +44,7 @@ Když smažeš data prohlížeče, zmizí i zápisky. Občas si proto v **Nastav
 | `js/wrapped.js`, `js/morph.js` | Wrapped a proměny mezi obrazovkami |
 | `js/quips.js` | hlášky do Wrappedu |
 | `js/db.js` | ukládání dat |
+| `js/backup.js` | automatická záloha |
 | `sw.js` | běh bez internetu |
 
 Ikony ve spodní liště jsou z [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) od Microsoftu. Licence MIT je v `icons/LICENSE-fluent.txt`.
