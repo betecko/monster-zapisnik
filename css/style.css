@@ -5,9 +5,16 @@
   initial-value: #a5dc1e;
 }
 
+/* výška panelu, který leží na telefonu přes police (fitPanel v js/app.js); nedědí se, ať se nepřepočítává každá plechovka */
+@property --covered {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 :root {
   color-scheme: dark;
-  --verze: 2; /* viz začátek js/app.js */
+  --verze: 3; /* viz začátek js/app.js */
 
   --bg: #0a0d0e;
   --panel: #141a1d;
@@ -157,14 +164,27 @@ main { display: grid; align-items: start; }
 .board { grid-template: "bar side" auto "cal side" auto "gate side" 1fr "lineup lineup" auto / minmax(0, 1fr) 340px; column-gap: 48px; }
 .month-bar { grid-area: bar; }
 /* co z měsíce přejede přes okraj, to se ořízne; okraj je dál, ať se vejde záře kolem dneška */
-.calendar { grid-area: cal; margin: 0 -14px; padding: 0 14px; overflow-x: clip; }
-/* Pruh s měsíci: vidět je jeden, sousední čekají hotové vedle. Při listování jede celý pruh a nic se nekreslí
-   znovu, pohyb řídí Pager v js/app.js. */
-.reel { position: relative; will-change: transform; }
-.reel > * { will-change: transform; }
-.reel > .near { position: absolute; top: 0; left: 0; width: 100%; }
+.calendar { grid-area: cal; }
+/* Pruh s měsíci: vidět je jeden, sousední čekají hotové vedle. Je to obyčejné posouvání do strany se zastávkou na
+   každém měsíci, měsíce do něj dává Pager v js/app.js. Sahá od kraje ke kraji (--edge-l, --edge-r) a kousek nad měsíc
+   a pod něj (--over, --under), ať se záře a stíny neuříznou a prst ho chytí i za nadpis. */
+.reel {
+  --over: 40px;
+  --under: 40px;
+  position: relative;
+  margin: calc(-1 * var(--over)) calc(-1 * var(--edge-r, 14px)) calc(-1 * var(--under)) calc(-1 * var(--edge-l, 14px));
+  padding: var(--over) 0 var(--under);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.reel::-webkit-scrollbar { display: none; }
+.reel > * { position: relative; left: calc(var(--at) * (100% + var(--gap))); padding: 0 var(--edge-r, 14px) 0 var(--edge-l, 14px); scroll-snap-align: start; scroll-snap-stop: always; will-change: transform; }
+.reel > .near { position: absolute; top: var(--over); width: 100%; }
 /* Neviditelný přesah, který sahá až na displej. Vrstvu, která je celá mimo, si iPhone nenakreslí předem. */
-.reel > .near::before { content: ""; position: absolute; inset: 0 -60px; background: rgb(0 0 0 / .004); }
+.reel > .near::before { content: ""; position: absolute; inset: 0 calc(-28px - var(--gap)) 0 0; background: rgb(0 0 0 / .004); }
+.reel > .next::before { inset: 0 0 0 calc(-28px - var(--gap)); }
 .pages, .pages > * { display: contents; }
 .pages > .near { display: none; }
 .gate { grid-area: gate; }
@@ -247,10 +267,10 @@ main { display: grid; align-items: start; }
 @media (hover: hover) { .day:hover .ghost { opacity: .9; } }
 .today .ghost { opacity: 1; color: var(--go); background-color: rgb(165 220 30 / .16); }
 
-.drop-in { animation: drop-in .55s cubic-bezier(.3, 1.45, .5, 1) backwards .1s; }
+.drop-in { animation: drop-in .55s cubic-bezier(.3, 1.45, .5, 1) backwards .16s; }
 @keyframes drop-in { from { translate: 0 -170px; opacity: 0; } }
-.splash { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: splash .8s ease-out .32s backwards; opacity: 0; box-shadow: 0 0 0 0 var(--t2), 0 0 60px 10px var(--t1); }
-@keyframes splash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; box-shadow: 0 0 0 26px transparent, 0 0 90px 30px transparent; } }
+.splash { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: splash .8s ease-out .32s backwards; opacity: 0; box-shadow: 0 0 0 5px var(--t2), 0 0 60px 16px var(--t1); }
+@keyframes splash { 0% { opacity: 0; scale: .9; } 15% { opacity: 1; } 100% { opacity: 0; scale: 1.7 1.5; } }
 
 /* ---------- Přehled měsíce ---------- */
 
@@ -372,6 +392,11 @@ main { display: grid; align-items: start; }
 
 dialog { padding: 0; border: 0; color: inherit; max-width: none; max-height: none; overflow: hidden; }
 dialog::backdrop { background: rgb(3 5 6 / .86); }
+dialog[open]::backdrop { animation: dim .3s ease-out; }
+@keyframes dim { from { opacity: 0; } }
+/* zavírané okno, které zrovna odjíždí (closeDialog v js/app.js) */
+dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
+@keyframes undim { to { opacity: 0; } }
 
 .sheet {
   width: min(500px, calc(100vw - 24px));
@@ -402,7 +427,6 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   border-radius: 24px;
   background: #06090a;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), 0 0 140px -20px color-mix(in oklab, var(--tone) 60%, transparent), 0 40px 120px #000;
-  transition: --tone .45s ease;
 }
 .fridge form {
   position: relative;
@@ -416,10 +440,20 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   grid-area: 1 / 1 / 3 / 2;
   position: relative;
   overflow: hidden;
+  background: #0a0e10;
+}
+/* barva vybrané plechovky: dvě vrstvy, nová se prolne přes starou (crossfade v js/app.js) */
+.backdrop i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background:
     radial-gradient(86% 52% at 50% 44%, color-mix(in oklab, var(--tone) 62%, transparent), transparent),
     linear-gradient(color-mix(in oklab, var(--tone) 14%, #0c1113), #0a0e10);
+  opacity: 0;
+  transition: opacity .4s ease;
 }
+.backdrop i.on { opacity: 1; }
 .backdrop canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .fridge-head { grid-area: head; position: relative; padding: 26px 20px 0 30px; }
@@ -708,7 +742,7 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
     --blend: max(0px, 130px - 3 * var(--safe-t));
   }
   :root.short { --inset-max: 0px; --dock-up: 2px; }
-  .short:has(.sheet[open]) { background: var(--panel); }
+  .short:has(.sheet[open]:not(.leaving)) { background: var(--panel); }
   :root:has(.wrapped[open]) { background: var(--wr, #000); }
 
   /* Stejná textura ještě jednou pod hodinami, obsah se při posouvání ztratí za ní. */
@@ -732,10 +766,15 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
     margin: 0 calc(-1 * var(--side-r)) 0 calc(-1 * var(--side-l));
     padding: 0 var(--side-r) 0 var(--side-l);
     overflow-x: clip;
-    touch-action: pan-y;
+    touch-action: pan-x pan-y;
   }
-  .calendar { margin: 0; padding: 0; overflow: visible; }
   [data-page="home"] .pages, [data-page="stats"] :is(.calendar, .gate) { display: none; }
+  /* prst chytí měsíc i za nadpis, ten ho proto pouští pod sebe; tlačítka zůstávají tlačítka */
+  .month-bar, .gate { position: relative; z-index: 1; }
+  .month-bar { pointer-events: none; }
+  .month-bar button { pointer-events: auto; }
+  .reel { --edge-l: var(--side-l); --edge-r: var(--side-r); --over: calc(min(14.5vw, 66px) * .8 + 74px); }
+  .reel.pages { --over: calc(min(14.5vw, 66px) * .8 + 51px); }
   .pages { grid-area: stats; display: block; }
   .pages > .stats { display: flex; flex-direction: column; gap: 36px; padding-top: 6px; }
   .side, .summary { display: contents; }
@@ -885,6 +924,8 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
 
 
   .toast { bottom: calc(var(--dock) + var(--dock-up) + 18px); width: calc(100vw - 28px); justify-content: space-between; padding: 14px 18px; }
+  .toast { animation: toast .36s cubic-bezier(.32, .72, 0, 1); }
+  @keyframes toast { from { opacity: 0; translate: 0 24px; } }
   .toast .link { padding: 8px 0; margin: -8px 0; }
   dialog .toast { bottom: calc(24px + var(--safe-b)); }
   .fridge .toast { inset: calc(118px + env(safe-area-inset-top)) auto auto 50%; }
@@ -892,7 +933,8 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   /* ----- okna vyjíždějí zespodu ----- */
   .sheet, .sheet.wide { width: 100%; max-height: calc(var(--tall, 100dvh) - 28px - env(safe-area-inset-top)); margin: auto 0 0; border-radius: 22px 22px 0 0; }
   .kb .sheet { max-height: calc(var(--vh) - 12px); margin-bottom: calc(var(--tall, 100dvh) - var(--vh) - var(--vt)); }
-  @keyframes rise { from { translate: 0 60%; } }
+  .sheet[open], .fridge[open] { animation: rise .44s cubic-bezier(.32, .72, 0, 1); }
+  @keyframes rise { from { translate: 0 100%; } }
   .sheet-head { position: relative; touch-action: none; padding: 26px 8px 12px 18px; }
   .sheet-head::before { content: ""; position: absolute; top: 9px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgb(255 255 255 / .28); }
   .sheet-head h2 { padding-top: 7px; }
@@ -923,8 +965,9 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   /* ----- lednice: jedna obrazovka od kraje ke kraji ----- */
   .fridge { inset: 0 auto auto 0; margin: 0; width: 100%; height: var(--tall, 100dvh); border-radius: 0; box-shadow: none; background: #080c0d; }
   .kb .fridge { top: var(--vt); height: var(--vh); }
-  .fridge[open] { animation: rise .3s cubic-bezier(.2, .9, .3, 1); }
+  /* police jsou i za panelem, ať se při jeho příjezdu neuříznou */
   .fridge form { grid-template: "head" auto "cooler" minmax(0, 1fr) "stage" auto / minmax(0, 1fr); }
+  .cooler { grid-row: 2 / 4; }
 
   .fridge-head { padding: calc(16px + env(safe-area-inset-top)) 72px 16px 16px; background: #101618; }
   .fridge-head h2 { font-size: 28px; line-height: 32px; }
@@ -934,7 +977,10 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   /* zářivka je nahoře přes celou šířku a svítí na police pod sebou */
   .cooler { background: linear-gradient(rgb(205 255 232 / .17), rgb(205 255 232 / .03) 300px, transparent 460px); }
   .cooler::before { inset: 0 0 auto; width: auto; height: 3px; background: linear-gradient(90deg, #a5dc1e, #f4fff2 30% 70%, #a5dc1e); box-shadow: 0 0 26px 4px rgb(180 240 70 / .55); }
-  .cooler::after { display: none; }
+  /* rozsvícení zářivky: přes police leží tma a zabliká, samotné police se kvůli tomu nepřekreslují */
+  .fridge[open] .cooler { animation: none; }
+  .cooler::after { inset: 0; z-index: 4; width: auto; background: #000; box-shadow: none; opacity: 0; animation: dark .5s linear; }
+  @keyframes dark { 0%, 14% { opacity: .88; } 18% { opacity: 0; } 26% { opacity: .8; } 40% { opacity: .75; } 48%, 100% { opacity: 0; } }
   .tabs { margin: 0; padding: 16px 10px 10px; gap: 0; mask-image: none; }
   .tabs button { flex: 1 0 auto; height: 44px; padding: 0 10px; border-radius: 22px; }
   /* S Red Bullem nebo vlastními příchutěmi je záložek víc, tak se přimáčknou. Když se ani tak nevejdou, jede se do strany. */
@@ -944,8 +990,11 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   .tabs.over button { padding: 0 9px; }
   .tabs.over::after { content: ""; flex: none; width: 24px; }
 
-  .shelves { --lift: 22px; --can: 146px; --rail: 44px; padding: 4px 0 34px; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12px); }
+  .shelves { --lift: 22px; --can: 146px; --rail: 44px; padding: 4px 0 34px; padding-bottom: calc(34px + var(--covered)); scroll-padding-bottom: var(--covered); scrollbar-width: none; }
+  /* nahoře se police ztrácejí pod záložkami; barva je z pozadí lednice v tom místě */
+  .shelves::before { content: ""; position: sticky; z-index: 2; top: 0; display: block; height: 12px; margin-bottom: -12px; background: linear-gradient(#232d2b, rgb(35 45 43 / 0)); pointer-events: none; }
   .shelves section + section { margin-top: 34px; }
+  .shelves.arriving > :nth-child(n + 3) { display: none; }
   .shelves section > header { padding: 8px 16px 12px; }
   .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 6px; border-radius: 0; }
   /* naposledy pité v jedné řadě, zbytek se odsune do strany */
@@ -959,16 +1008,17 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
 
   /* spodní panel: vyjede, až když je co zapsat */
   .fridge:not(.chosen) :is(.stage, .backdrop) { display: none; }
-  .fridge.chosen :is(.stage, .backdrop) { animation: panel .36s cubic-bezier(.2, .9, .3, 1); }
+  .fridge.chosen :is(.stage, .backdrop) { animation: panel .44s cubic-bezier(.32, .72, 0, 1); }
   @keyframes panel { from { translate: 0 100%; } }
   .backdrop, .stage { grid-area: stage; margin-top: -22px; }
   .backdrop {
     z-index: 4;
     overflow: visible;
     border-radius: 22px 22px 0 0;
-    background: linear-gradient(color-mix(in oklab, var(--tone) 44%, #12191c), color-mix(in oklab, var(--tone) 14%, #0d1214));
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 -14px 34px rgb(0 0 0 / .6);
+    background: #12191c;
+    box-shadow: 0 -14px 34px rgb(0 0 0 / .6);
   }
+  .backdrop i { background: linear-gradient(color-mix(in oklab, var(--tone) 44%, #12191c), color-mix(in oklab, var(--tone) 14%, #0d1214)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28); }
   /* sprcha při otevření plechovky potřebuje místo i nad panelem */
   .backdrop canvas { inset: auto 0 0; height: calc(100% + 170px); pointer-events: none; }
   .stage { z-index: 5; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 20px; padding: 20px 16px calc(18px + var(--safe-b)); }

@@ -29,6 +29,7 @@
 
 /* ---------- Odemčení nového roku ---------- */
 
+.unlock[open], .wrapped[open] { animation: dim .25s ease-out; }
 .unlock { width: 100vw; height: var(--tall, 100dvh); background: #06090a; color: var(--ink); }
 .unlock-in {
   position: relative;

@@ -10,6 +10,13 @@ Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí a
 - **Nová spodní lišta.** Je skleněná, má nové ikony a plus stojí vedle ní. Level teď najdeš jen v Postupu.
 - **Podpis** na konci Nastavení.
 
+### Plynulejší
+
+- **Listování měsíci** jede přímo přes posouvání telefonu, takže na iPhonu s ProMotion zvládne 120 Hz. Přejet prstem jde i přes nadpis měsíce.
+- **Lednice a ostatní okna** odjedou z obrazovky, místo aby naráz zmizela. Lednice se otevírá i zavírá rychleji.
+- **Záložky** se prolnou a barvy se přelévají bez zasekávání.
+- Návrat do appky už nic nepřekresluje, když se nic nezměnilo.
+
 ### Opravené
 
 - Lišta na iPhonu už mezi záložkami neskáče nahoru a dolů a nezůstává pod ní šedý pruh.

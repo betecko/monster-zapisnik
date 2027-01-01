@@ -159,6 +159,10 @@
 
 /* ---------- Telefon ---------- */
 
+/* první snímky po přepnutí na Postup: co je pod okrajem displeje, počká (arriveProgress v js/app.js) */
+@media (max-width: 760px) { .arriving :is(.album-shelf > :nth-child(n + 16), .album ~ *, .rules) { display: none; } }
+
+
 @media (max-width: 900px) {
   .progress { grid-template-columns: minmax(0, 1fr); }
 }

@@ -4,7 +4,7 @@
   // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
   // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
   // když na sobě ty tři soubory závisí.
-  window.VERZE = '2';
+  window.VERZE = '3';
   try {
     if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
       sessionStorage.setItem('znovu', 'ano');
@@ -130,14 +130,53 @@
 
   // ---------- Dialogy a oznámení ----------
 
-  const openDialogs = () => [...document.querySelectorAll('dialog[open]')];
+  const isOpen = dialog => dialog.open && !dialog.classList.contains('leaving');
+  const openDialogs = () => [...document.querySelectorAll('dialog[open]')].filter(isOpen);
 
   // Kroužek fokusu patří ke klávesnici. Jestli ho ukázat i po fokusu ze skriptu, si každý prohlížeč odhaduje po svém,
   // tak ať po zavření lednice prstem nezůstane svítit kolem plusu.
   let byKeys = false;
   ['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => { byKeys = type === 'keydown'; }, true));
 
+  // Stejný pohyb pro všechno, co přijíždí a odjíždí: rychle vyrazí a dlouze dojede.
+  const GLIDE = 'cubic-bezier(.32, .72, 0, 1)';
+  // Zavírané okno nejdřív odjede z obrazovky a teprve pak se doopravdy zavře. Pro appku je zavřené hned.
+  const leaving = new Map();
+  let atOnce = false;
+  function closeDialog(dialog) {
+    if (!isOpen(dialog)) return;
+    if (isCalm() || atOnce) { gone(dialog); return; }
+    // okno může být zrovna napůl otevřené nebo stažené prstem, odjíždí odtamtud
+    const { translate, opacity } = getComputedStyle(dialog), from = translate === 'none' ? '0 0' : translate;
+    const slides = dialog.matches('.sheet, .fridge'), low = slides && onPhone.matches;
+    dialog.classList.add('leaving');
+    const move = dialog.animate(low ? [{ translate: from }, { translate: '0 100%' }] : [{ translate: from, opacity }, { translate: slides ? '0 26px' : from, opacity: 0 }], { duration: low ? 300 : 200, easing: GLIDE, fill: 'forwards' });
+    leaving.set(dialog, move);
+    move.onfinish = () => gone(dialog);
+  }
+  function gone(dialog) {
+    HTMLDialogElement.prototype.close.call(dialog);
+    dialog.classList.remove('leaving');
+    dialog.style.translate = '';
+    const move = leaving.get(dialog);
+    leaving.delete(dialog);
+    if (move) { move.onfinish = null; move.cancel(); }
+  }
+
   document.querySelectorAll('dialog').forEach(dialog => {
+    dialog.close = () => closeDialog(dialog);
+    // Kdo klepne dřív, než okno odjede, míří na to, co je pod ním. Hned po zavření je to ale jen omylem dvojité klepnutí.
+    dialog.addEventListener('click', e => {
+      const move = leaving.get(dialog);
+      if (!move) return;
+      e.stopPropagation();
+      e.preventDefault();
+      if (!e.detail || move.currentTime < 180) return;
+      gone(dialog);
+      document.elementFromPoint(e.clientX, e.clientY)?.closest('button, a')?.click();
+    }, true);
+    // Escape a tlačítko zpět na Androidu; ruší se tak i výběr souboru uvnitř okna, ten ho zavřít nemá
+    dialog.addEventListener('cancel', e => { if (e.target === dialog && e.cancelable) { e.preventDefault(); dialog.close(); } });
     // Klik vedle okna ho zavře. Tah, který začal uvnitř (označování textu), ne.
     let pressedOutside = false;
     dialog.addEventListener('pointerdown', e => { pressedOutside = e.target === dialog; });
@@ -167,13 +206,22 @@
       button.textContent = action.label;
       button.onclick = () => { el.hidden = true; action.run(); };
     }
+    toastOut?.cancel();
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, action ? 8000 : 4500);
+    toastTimer = setTimeout(hideToast, action ? 8000 : 4500);
+  }
+  let toastOut = null;
+  function hideToast() {
+    const el = $('toast');
+    if (el.hidden || isCalm()) { el.hidden = true; return; }
+    if (toastOut?.playState === 'running') return;
+    toastOut = el.animate([{}, { opacity: 0, translate: '0 10px' }], { duration: 180, easing: 'ease-in' });
+    toastOut.onfinish = () => { el.hidden = true; };
   }
 
   // klepnutí na oznámení ho schová, ať nepřekáží
-  $('toast').addEventListener('click', () => { $('toast').hidden = true; });
+  $('toast').addEventListener('click', hideToast);
 
   // ---------- Obrázky plechovek ----------
 
@@ -206,6 +254,7 @@
   // Nové okno schová staré oznámení, ať nezůstane viset pod ním.
   function showDialog(id) {
     $('toast').hidden = true;
+    if (leaving.has($(id))) gone($(id));
     $(id).showModal();
   }
 
@@ -253,7 +302,7 @@
     const focused = document.activeElement?.dataset?.date;
     renderTitle();
     $('plus').setAttribute('aria-label', Words.say('Zapsat {monster}', talk()));
-    pagers.forEach(p => { p.clear(); p.show(view); });
+    pagers.forEach(p => { p.clear(); p.show(view); p.sync(); });
     if (focused) $('days').querySelector(`[data-date="${focused}"]`)?.focus({ preventScroll: true });
     paintTone();
     renderGate();
@@ -269,135 +318,198 @@
     const top = rankingOf(inMonth(view))[0], tone = top ? flavor(top[0]).tone : '#a5dc1e';
     if (tone === toneNow) return;
     toneNow = tone;
-    document.documentElement.style.setProperty('--tone', tone);
-    document.querySelectorAll('.aura').forEach(aura => {
-      const next = aura.querySelector('i:not(.on)');
-      next.style.setProperty('--tone', tone);
-      aura.querySelector('i.on').classList.remove('on');
-      next.classList.add('on');
-    });
+    document.querySelectorAll('.aura').forEach(aura => crossfade(aura, tone));
+  }
+  // Přechod barvy: dvě vrstvy přes sebe a nová se prolne přes starou. Přelévat samotnou barvu by znamenalo
+  // překreslovat všechno, co ji používá, v každém snímku.
+  function crossfade(host, tone) {
+    const next = host.querySelector('i:not(.on)');
+    next.style.setProperty('--tone', tone);
+    host.querySelector('i.on').classList.remove('on');
+    next.classList.add('on');
   }
 
   // ---------- Listování měsíci ----------
 
-  // Pruh s měsíci. Ten, co je vidět, má po stranách hotové sousedy, takže se při tahu nic nekreslí, jen se posouvá
-  // celý pruh. Klidová poloha je vždycky nula: při přechodu se listy přeskládají a pruh se o stejný kus vrátí.
-  const GAP = 32;
-  const orderOf = v => v.y * 12 + v.m;
-  function Pager(strip, make) {
+  // Pruh s měsíci je obyčejné posouvání do strany, které se zastaví na každém měsíci. O pohyb za prstem i dojezd se
+  // stará přímo telefon, a jen proto jede i na 120 Hz: co posouvá skript, překresluje Safari nejvýš 60× za vteřinu.
+  // Každý měsíc má v pruhu svoje pevné místo (--at), takže se při listování nic nepřeskládává. Hotový je vždycky ten,
+  // co je vidět, a oba sousedi.
+  const orderOf = v => v.y * 12 + v.m, viewOf = n => ({ y: Math.floor(n / 12), m: n % 12 });
+  // první místo v pruhu: Monster je z roku 2002
+  const firstMonth = () => Math.min(2002 * 12, entries.length ? orderOf(monthOf(entries[0].date)) : Infinity);
+  // gap = mezera mezi měsíci, ať záře jednoho nesahá do druhého
+  function Pager(strip, make, gap) {
     const sheets = new Map(); // pořadí měsíce → list
-    let now = null, ride = null;
-    function place(el, at) {
-      el.style.translate = at ? `calc(${Math.sign(at)} * (100% + ${GAP}px)) 0` : '';
-      el.classList.toggle('near', at !== 0);
-      if (!at) el.inert = false;
+    strip.style.setProperty('--gap', `${gap}px`);
+    // aim = měsíc, na který pruh zrovna jede po klepnutí na šipku
+    let now = null, first = 0, wide = 0, aim = null, resting = 0;
+    function mark(n, el) {
+      el.classList.toggle('near', n !== now);
+      el.classList.toggle('next', n > now);
+      if (n === now) el.inert = false;
       // id nese jen list, který je vidět
-      for (const x of [el, ...el.querySelectorAll('[data-part]')]) if (at) x.removeAttribute('id'); else x.id = x.dataset.part;
+      for (const x of [el, ...el.querySelectorAll('[data-part]')]) if (n !== now) x.removeAttribute('id'); else x.id = x.dataset.part;
     }
     function sheet(n) {
-      if (sheets.has(n)) return;
-      const el = make({ y: Math.floor(n / 12), m: n % 12 });
-      place(el, n - now);
+      if (sheets.has(n) || n < first) return;
+      const el = make(viewOf(n));
+      el.style.setProperty('--at', n - first);
+      mark(n, el);
       sheets.set(n, el);
       strip.append(el);
     }
     const keep = test => sheets.forEach((el, n) => { if (!test(n)) { el.remove(); sheets.delete(n); } });
+    // šířka pruhu, na počítači ji pruh s přehledem nemá (je rozložený vedle kalendáře)
+    const width = () => (strip.clientWidth ? strip.getBoundingClientRect().width : 0);
+    // o kolik je pruh vedle: off v px, lean v měsících (0 = stojí přesně na měsíci, .5 = napůl v dalším)
+    const off = () => strip.getBoundingClientRect().left - sheets.get(now).getBoundingClientRect().left;
+    const lean = () => off() / (wide + gap);
     const self = {
       clear() { keep(() => false); now = null; },
       show(v) {
-        const n = orderOf(v), old = now;
-        if (n === old) return;
-        now = n;
-        // při skoku o víc měsíců zůstane vedle jen ten, ze kterého se odchází
-        keep(k => k === n || k === old || (old !== null && Math.abs(n - old) === 1 && Math.abs(k - n) === 1));
-        [...sheets].sort(([a]) => (a === n ? 1 : -1)).forEach(([k, el]) => place(el, k - n));
-        sheet(n);
-      },
-      // po dojezdu: vzdálené listy pryč, na sousední nejde klepnout ani se na ně dostat klávesnicí
-      tidy() { keep(k => Math.abs(k - now) <= 1); sheets.forEach((el, k) => { if (k !== now) el.inert = true; }); },
-      // připraví souseda, za zamčený konec se nejde
-      ready(side) { if (now !== null && (side < 0 || !atEnd())) sheet(now + side); },
-      width: () => strip.offsetWidth + GAP,
-      // kde pruh je právě teď, i když ještě dojíždí
-      offset: () => new DOMMatrixReadOnly(getComputedStyle(strip).transform).e,
-      move(x) {
-        ride?.cancel();
-        ride = null;
-        strip.style.transform = x ? `translateX(${x.toFixed(1)}px)` : '';
-      },
-      // Dojezd do klidu jako pružina bez kmitání: naváže na rychlost prstu (px/ms) a nepřejede. Vrací délku v ms.
-      glide(x, speed = 0) {
-        self.move(0);
-        if (isCalm() || Math.abs(x) < .5) return 0;
-        const pull = .015, a = x, b = Math.sign(x) * Math.max(0, Math.sign(x) * (speed + pull * x)), frames = [];
-        for (let t = 0; t < 900; t += 16) {
-          const at = (a + b * t) * Math.exp(-pull * t);
-          if (Math.abs(at) < .3) break;
-          frames.push({ transform: `translateX(${at.toFixed(2)}px)` });
+        const n = orderOf(v);
+        if (n !== now) {
+          if (now === null) first = firstMonth();
+          now = n;
+          keep(k => Math.abs(k - n) <= 1);
+          sheet(n);
+          sheets.forEach((el, k) => mark(k, el));
         }
-        frames.push({ transform: 'translateX(0px)' });
-        ride = strip.animate(frames, { duration: (frames.length - 1) * 16 });
-        return (frames.length - 1) * 16;
+      },
+      // Postaví pruh přesně na měsíc. Je potřeba i po otočení displeje a po návratu na záložku.
+      sync() {
+        aim = null;
+        wide = width();
+        if (!wide || now === null) return;
+        const by = off();
+        if (Math.abs(by) > .5) strip.scrollLeft -= by;
+      },
+      // přejede na sousední měsíc
+      glide() {
+        wide = width();
+        if (!wide || isCalm()) { self.sync(); return; }
+        self.hold();
+        aim = now;
+        strip.scrollTo({ left: strip.scrollLeft - off(), behavior: 'smooth' });
       },
       // drobné naskočení, když se měsíc mění jinak než listováním
       appear(way) {
-        self.move(0);
-        if (!isCalm()) ride = strip.animate([{ transform: `translateX(${way > 0 ? 36 : -36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-        return 320;
+        self.sync();
+        // hýbe se celý pruh, na posunutý měsíc by se posouvání zase zarovnalo
+        if (wide && !isCalm()) strip.animate([{ transform: `translateX(${way > 0 ? 36 : -36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      },
+      moving: () => Boolean(wide && now !== null && strip.clientWidth && Math.abs(lean()) > .02),
+      // kolik px ještě zbývá dojet
+      rest: () => (self.moving() ? Math.abs(off()) : 0),
+      // po dojezdu: na sousední nejde klepnout ani se na ně dostat klávesnicí
+      tidy() { sheets.forEach((el, k) => { if (k !== now) el.inert = true; }); },
+      // připraví souseda, za zamčený konec se nejde
+      ready(side) { if (now !== null && (side < 0 || !atEnd())) sheet(now + side); },
+      // Pruh je vysoký jako měsíc, který je vidět. Při přejíždění musí být jako ten nejvyšší, jinak by sousedovi
+      // uřízl spodek. Po dojezdu se výška zase uvolní, kratší měsíc ale nesmí stránku utrhnout pod prstem.
+      hold() {
+        const { paddingTop, paddingBottom } = getComputedStyle(strip);
+        strip.style.minHeight = `${Math.max(...[...sheets.values()].map(el => el.offsetHeight)) + parseFloat(paddingTop) + parseFloat(paddingBottom)}px`;
+      },
+      release() {
+        if (!strip.style.minHeight || now === null) return;
+        const { paddingTop, paddingBottom } = getComputedStyle(strip), high = sheets.get(now).offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom);
+        const over = Math.min(scrollY, scrollY + innerHeight - (document.documentElement.scrollHeight - strip.offsetHeight + high));
+        const free = () => { if (!self.moving()) strip.style.minHeight = ''; };
+        if (over <= 0 || isCalm()) { free(); return; }
+        scrollBy({ top: -over, behavior: 'smooth' });
+        setTimeout(free, 450);
       },
     };
+    // Pruh stojí. Kdyby se zastavil mezi měsíci (drží ho prst), zkusí se to za chvíli znovu.
+    function rest() {
+      clearTimeout(resting);
+      if (now === null || !strip.clientWidth) return;
+      if (self.moving()) { resting = setTimeout(rest, 150); return; }
+      aim = null;
+      finish();
+      // měsíc se nezměnil (nedotažený tah), dodělat zbývá jen výška
+      if (!todo.length) self.release();
+    }
+    strip.addEventListener('scroll', () => {
+      if (now === null || !strip.clientWidth) return;
+      if (Math.abs(width() - wide) > .5) { self.sync(); return; }
+      clearTimeout(resting);
+      resting = setTimeout(rest, 120);
+      const by = lean();
+      if (Math.abs(by) < .004) return;
+      if (!strip.style.minHeight) self.hold();
+      const n = now + Math.round(by);
+      if (aim === null && n !== now && sheets.has(n)) arrive(self, n);
+    }, { passive: true });
+    strip.addEventListener('scrollend', rest);
+    // prst pruh převezme, i když zrovna jede po klepnutí na šipku
+    strip.addEventListener('touchstart', () => { aim = null; }, { passive: true });
+    new ResizeObserver(() => { if (now !== null && Math.abs(width() - wide) > .5) self.sync(); }).observe(strip);
     return self;
   }
-  const daysPager = Pager($('days-reel'), daysOf), statsPager = Pager($('stats-reel'), statsOf);
+  const daysPager = Pager($('days-reel'), daysOf, 32), statsPager = Pager($('stats-reel'), statsOf, 100);
   const pagers = [daysPager, statsPager];
   // Na telefonu je vidět buď kalendář, nebo přehled měsíce. Na počítači obojí a listuje se kalendářem.
   const onPhone = matchMedia('(max-width: 760px)');
   const pager = () => (pageNow() === 'stats' && onPhone.matches ? statsPager : daysPager);
 
   // Co při listování nemusí být hned, počká, až měsíc dojede: barva stránky, druhý pohled a noví sousedi.
-  // Každé zvlášť, ať appka mezitím stíhá prst. Dokud je prst na displeji, nic se nevyměňuje.
-  let held = false, waiting = false, finishing = 0, todo = [];
+  // Každé zvlášť, ať se to nesejde do jednoho snímku.
+  let finishing = 0, todo = [];
   function finishLater(ms) {
-    todo = [() => pagers.forEach(p => p.show(view)), paintTone, () => pager().ready(-1), () => pager().ready(1), () => pager().tidy(), settleHeight];
-    waiting = false;
+    todo = [() => pagers.forEach(p => p.show(view)), paintTone, () => pager().ready(-1), () => pager().ready(1), () => pager().tidy(), () => pager().release(), drawProgress, prepareShelves];
     clearTimeout(finishing);
     finishing = setTimeout(finish, ms);
   }
+  // dokud pruh jede, nedělá se nic
   function finish() {
     clearTimeout(finishing);
-    waiting = held;
-    if (held || !todo.length) return;
+    if (!todo.length) return;
+    if (pager().moving()) { finishing = setTimeout(finish, 250); return; }
     todo.shift()();
     finishing = setTimeout(finish, 16);
   }
-  // Kratší přehled by stránku pod prstem utrhl, tak se výška drží a stránka nejdřív plynule dojede nahoru.
-  function settleHeight() {
-    const strip = $('stats-reel');
-    if (!strip.style.minHeight) return;
-    const over = scrollY + innerHeight - (document.documentElement.scrollHeight - strip.offsetHeight + $('stats').offsetHeight);
-    if (over > 0) scrollBy({ top: -over, behavior: isCalm() ? 'auto' : 'smooth' });
-    setTimeout(() => { strip.style.minHeight = ''; }, over > 0 && !isCalm() ? 450 : 0);
+
+  // Prst přejel na vedlejší měsíc. Další soused se staví hned, ať je hotový pro příští tah.
+  function arrive(p, n) {
+    if (p !== pager()) return;
+    const by = n - orderOf(view);
+    view = viewOf(n);
+    p.show(view);
+    renderTitle(by);
+    if (!onPhone.matches) statsPager.show(view);
+    setTimeout(() => { if (orderOf(view) === n) p.ready(Math.sign(by)); });
+    finishLater(900);
   }
 
-  // Přejde na jiný měsíc. speed je rychlost prstu, softly = jen naskočí, bez přejetí přes celou šířku.
-  function go(to, { speed = 0, softly = false } = {}) {
+  // Přejde na jiný měsíc. Na sousední přejede, jinam nebo se softly jen naskočí.
+  function go(to, { softly = false } = {}) {
     const by = orderOf(to) - orderOf(view), p = pager();
-    if (!by) { finishLater(p.glide(p.offset(), speed)); return; }
-    const from = p.offset(), width = p.width();
-    if (p === statsPager) $('stats-reel').style.minHeight = `${$('stats-reel').offsetHeight}px`;
+    if (!by || orderOf(to) < firstMonth()) return;
+    p.hold();
     view = to;
     p.show(view);
     renderTitle(by);
     // na počítači je přehled vedle kalendáře, tam se mění s ním
     if (!onPhone.matches) statsPager.show(view);
-    finishLater((softly ? p.appear(by) : p.glide(from + Math.sign(by) * width, speed)) + 30);
+    if (softly || Math.abs(by) > 1) { p.appear(by); finishLater(350); } else { p.glide(); finishLater(isCalm() ? 30 : 900); }
   }
 
   const atEnd = () => monthKey(view.y, view.m) >= lastMonth();
-  function turn(by, speed) {
-    if (by < 0 || !atEnd()) { go(shift(view, by), { speed }); return; }
-    toast(`Rok ${view.y + 1} se odemkne na Silvestra.`);
-    go(view, { speed });
+  const sayLocked = () => toast(`Rok ${view.y + 1} se odemkne na Silvestra.`);
+  function turn(by) { if (by > 0 && atEnd()) sayLocked(); else go(shift(view, by)); }
+
+  // Za zamčený konec pruh nejde, jen se natáhne a vrátí. Kdo to zkusí, dozví se proč.
+  {
+    let from = null;
+    $('board').addEventListener('touchstart', e => { const [t] = e.touches; from = e.touches.length === 1 && atEnd() ? { x: t.clientX - pager().rest(), y: t.clientY } : null; }, { passive: true });
+    $('board').addEventListener('touchend', e => {
+      const t = e.changedTouches[0], by = from && from.x - t.clientX;
+      if (by > 60 && by > Math.abs(t.clientY - from.y) * 1.3 && atEnd()) sayLocked();
+      from = null;
+    }, { passive: true });
   }
 
   // Tah prstem. axis = směr, onMove dostává posun v px, onEnd výsledek (-1, 0, nebo 1) a rychlost prstu v px/ms.
@@ -439,29 +551,20 @@
     el.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
   }
 
-  // Měsíc jede přesně za prstem, na zamčeném konci jen trochu. Jde ho chytit i v půlce dojezdu.
-  let grip = null;
-  swipe($('board'), {
-    onMove(px) {
-      const p = pager();
-      grip ||= { px, x: p.offset(), width: p.width() };
-      const x = grip.x + px - grip.px, stop = grip.width - 1;
-      if (x) p.ready(x < 0 ? 1 : -1);
-      p.move(x < 0 && atEnd() ? x * .2 : Math.max(-stop, Math.min(stop, x)));
-    },
-    onEnd(way, speed) {
-      grip = null;
-      // švihnutí zpátky znamená, že si to člověk rozmyslel
-      if (way && speed * way > -.25) turn(-way, speed); else go(view, { speed });
-    },
-  });
-  $('board').addEventListener('pointerdown', () => { held = true; });
-  ['pointerup', 'pointercancel'].forEach(type => addEventListener(type, () => { held = false; if (waiting) finishing = setTimeout(finish, 60); }));
-
-  // Okna vysunutá zespodu jdou stáhnout dolů za horní okraj.
+  // Okna vysunutá zespodu jdou stáhnout dolů za horní okraj. Když se nedotáhnou, dojedou zpátky.
   document.querySelectorAll('.sheet').forEach(sheet => {
-    const move = px => { sheet.style.translate = px > 0 ? `0 ${Math.round(px)}px` : ''; };
-    swipe(sheet.querySelector('.sheet-head'), { axis: 'y', onMove: move, onEnd: way => { move(0); if (way > 0) sheet.close(); } });
+    let start = null;
+    swipe(sheet.querySelector('.sheet-head'), {
+      axis: 'y',
+      onMove: px => { start ??= px; sheet.style.translate = px > start ? `0 ${(px - start).toFixed(1)}px` : ''; },
+      onEnd: (way, speed) => {
+        start = null;
+        if (way > 0 && speed > -.25) { sheet.close(); return; }
+        const from = sheet.style.translate;
+        sheet.style.translate = '';
+        if (from && !isCalm()) sheet.animate([{ translate: from }, { translate: '0 0' }], { duration: 340, easing: GLIDE });
+      },
+    });
   });
 
   // Klávesnice na iPhonu stránku nezmenší, jen ji zakryje. Styly podle tohohle poznají, kolik místa zbylo.
@@ -566,7 +669,7 @@
     const isNow = monthKey(month.y, month.m) === todayKey().slice(0, 7);
     const star = ranking.length ? flavor(ranking[0][0]) : null;
 
-    const hero = h('div', { class: 'hero' + (star ? '' : ' none') },
+    const hero = h('div', { class: 'hero' + (star ? '' : ' none'), style: star ? `--tone:${star.tone}` : null },
       h('strong', { class: list.length > 99 ? 'long' : null }, String(list.length)),
       star && can(star),
       h('p', {}, `${drinks(list)} v\u00a0${MONTHS_IN[month.m]}`),
@@ -724,11 +827,17 @@
   // Víčka za Red Bully jsou vidět, jen když je zapnutý. Získaná zůstávají vždycky.
   const shownBadges = () => prog.badges.filter(b => b.brand !== 'redbull' || b.done || bullsOn());
 
+  let progressDrawn = null;
   function renderProgress() {
     prog = progressOf(entries);
-    const part = prog.into / prog.need;
-
     $('tab-progress').setAttribute('aria-label', `Postup, level ${prog.level}`);
+    if (pageNow() === 'progress') drawProgress();
+  }
+  // Stránka Postup. Když zrovna není vidět, nakreslí se až ve volné chvíli (finishLater).
+  function drawProgress() {
+    if (!prog || progressDrawn === prog) return;
+    progressDrawn = prog;
+    const part = prog.into / prog.need;
 
     const now = new Date(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
     const badges = shownBadges(), known = badges.filter(b => !b.secret), done = known.filter(b => b.done).length;
@@ -864,6 +973,13 @@
   const NEWS_KEY = 'monster-zapisnik-postup';
   const PAGES = ['home', 'progress', 'stats', 'settings'];
   const pageNow = () => document.body.dataset.page;
+  // Postup je dlouhý. Nejdřív se postaví jen to, co je na displeji, ať je hned vidět, a zbytek dole po dojezdu.
+  let unfolding = 0;
+  function arriveProgress(fresh) {
+    clearTimeout(unfolding);
+    $('progress').classList.toggle('arriving', fresh && !isCalm());
+    unfolding = setTimeout(() => $('progress').classList.remove('arriving'), 420);
+  }
   // Zvýraznění se přelije jako kapka: přední okraj vyrazí, zadní ho dohání a po dojezdu se kapka o kousek
   // zmáčkne. Okraje jezdí každý zvlášť a nikdy nepřestřelí cíl, takže z lišty nemůže vyletět.
   // from a to = okraje { l, r }, from.n = šířka v klidu. Vrací kroky { l, r, n, thin } (thin = zúžení na výšku) a délku.
@@ -1059,6 +1175,7 @@
 
   function showPage(page) {
     if (!PAGES.includes(page)) page = 'home';
+    const was = pageNow();
     pourPill(PAGES.indexOf(page));
     document.body.dataset.page = page;
     $('board').hidden = page === 'progress' || page === 'settings';
@@ -1068,9 +1185,16 @@
     if (page === 'progress') remember(NEWS_KEY, 'ano');
     $('tab-progress').classList.toggle('news', !recall(NEWS_KEY));
     if (page === 'settings') { $('import-error').textContent = ''; $('import').value = ''; renderSettings(); }
+    if (page === 'progress') { drawProgress(); arriveProgress(was !== page); }
     // druhý pohled mohl být ještě u minulého měsíce
-    if (prog) { pager().show(view); finishLater(500); }
+    if (prog) { pager().show(view); pager().sync(); finishLater(500); }
     scrollTo(0, 0);
+    if (was && was !== page && prog && !isCalm() && !atOnce) {
+      // mezi kalendářem a přehledem zůstává nadpis měsíce na místě
+      const both = onPhone.matches && ['home', 'stats'].includes(was) && ['home', 'stats'].includes(page), way = PAGES.indexOf(page) - PAGES.indexOf(was);
+      (both ? page === 'home' ? [$('gate'), document.querySelector('.calendar')] : [$('stats-reel')] : [$(['home', 'stats'].includes(page) ? 'board' : page)])
+        .forEach(el => el.animate([{ opacity: 0, translate: `${way > 0 ? 14 : -14}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: GLIDE }));
+    }
   }
   let ownBack = false;
   function openPage(page) {
@@ -1083,10 +1207,12 @@
     showPage(page);
   }
   addEventListener('popstate', () => {
-    // na iPhonu gesto zpět okno samo nezavře
-    if (!ownBack) openDialogs().forEach(d => d.close());
+    // Na iPhonu gesto zpět okno samo nezavře. Přechod při něm kreslí už sám telefon, druhý by se s ním pral.
+    atOnce = !ownBack;
+    if (!ownBack) [...leaving.keys(), ...openDialogs()].forEach(gone);
     ownBack = false;
     showPage(history.state?.page);
+    atOnce = false;
   });
   PAGES.forEach(page => $(`tab-${page}`).addEventListener('click', () => openPage(page)));
 
@@ -1168,7 +1294,7 @@
 
   // ---------- Zápis monsteru ----------
 
-  let draft = null;
+  let draft = null, filling = 0;
   let shelfFilter = 'all';
   const fizz = Fizz($('fizz'), isCalm);
   const TABS = { all: 'Vše', recent: 'Naposledy', own: 'Moje', classic: 'Klasika', ultra: 'Ultra', juiced: 'Juiced', redbull: 'Red\u00a0Bull', older: 'Starší', world: 'Svět' };
@@ -1191,7 +1317,12 @@
     showDialog('add-dialog');
     fitTabs();
     fizz.start();
+    // dokud okno přijíždí, stačí police, které jsou vidět; zbytek dole se postaví hned po dojezdu
+    clearTimeout(filling);
+    $('shelves').classList.toggle('arriving', !draft.flavorId && !isCalm());
+    filling = setTimeout(() => $('shelves').classList.remove('arriving'), 480);
     $('shelves').scrollTop = 0;
+    $('shelves').querySelectorAll('.recent .shelf').forEach(row => { row.scrollLeft = 0; });
     $('tabs').scrollLeft = 0;
     if (draft.flavorId) $('shelves').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' });
   }
@@ -1299,8 +1430,15 @@
   // vedle Red Bullů je potřeba říct, čí ty starší a zahraniční jsou
   const groupTitle = key => (bullsOn() && { older: 'Starší Monstery', world: 'Monstery ze světa' }[key]) || Flavors.GROUPS[key];
 
-  function renderShelves() {
-    const visible = allFlavors().filter(f => (!f.hidden && offered(f)) || f.id === draft.flavorId);
+  // Police se staví dopředu ve volné chvíli, takže se lednice otevře hned. Znovu se staví, jen když se v nich něco změní.
+  let shelved = '';
+  function prepareShelves() {
+    if ($('add-dialog').open) return;
+    shelfFilter = 'all';
+    renderShelves(null);
+  }
+  function renderShelves(chosen = draft.flavorId) {
+    const visible = allFlavors().filter(f => (!f.hidden && offered(f)) || f.id === chosen);
     const recent = [...new Set([...entries].sort((a, b) => b.createdAt - a.createdAt).map(e => e.flavorId))]
       .map(flavor).filter(f => !f.hidden && !f.missing && offered(f)).slice(0, 8);
     const groups = [['recent', 'Naposledy', recent], ...Object.keys(Flavors.GROUPS).map(key => [key, groupTitle(key), visible.filter(f => f.group === key)])]
@@ -1311,16 +1449,19 @@
     renderTabs(['all', ...groups.map(([key]) => key).filter(key => TABS[key])]);
     // u Red Bullů svítí v lednici modře
     $('add-dialog').dataset.shelf = shelfFilter;
+    const look = JSON.stringify([shelfFilter, [...broken], groups.map(([key, title, list]) => [key, title, list.map(f => [f.id, f.name, f.tone, f.src.length, f.src.slice(-60), f.from, drunk.get(f.id)])])]);
+    if (look === shelved) return;
+    shelved = look;
 
     $('shelves').replaceChildren(
       ...groups.filter(([key]) => shelfFilter === 'all' || key === shelfFilter).map(([key, title, list]) => h('section', { class: key === 'recent' ? 'recent' : null },
         h('header', {}, h('h3', {}, title), !['recent', 'own'].includes(key) && h('small', {}, `ochutnáno ${list.filter(f => drunk.has(f.id)).length} z\u00a0${list.length}`)),
         h('div', { class: 'shelf' }, list.map(f => h('button', {
           type: 'button', class: 'can', 'data-id': f.id, style: `--tone:${f.tone}`,
-          'aria-pressed': String(f.id === draft.flavorId), onclick: e => {
+          'aria-pressed': String(f.id === chosen), onclick: e => {
             pick(f.id);
             // na mobilu vyjede spodní panel, tak ať vybranou plechovku nezakryje; když je místa málo, přednost má popisek
-            const el = e.currentTarget, low = el.getBoundingClientRect().bottom + parseFloat(getComputedStyle(el).scrollMarginBottom) > $('shelves').getBoundingClientRect().bottom;
+            const el = e.currentTarget, low = el.getBoundingClientRect().bottom + parseFloat(getComputedStyle(el).scrollMarginBottom) > $('shelves').getBoundingClientRect().bottom - parseFloat(getComputedStyle($('shelves')).scrollPaddingBottom);
             el.scrollIntoView({ block: low ? 'end' : 'nearest', behavior: isCalm() ? 'auto' : 'smooth' });
           },
         },
@@ -1340,7 +1481,12 @@
 
     const first = f && !$('add-dialog').classList.contains('chosen');
     $('add-dialog').classList.toggle('chosen', Boolean(f));
-    $('add-dialog').style.setProperty('--tone', f ? f.tone : '#a5dc1e');
+    if (changed || !animate) {
+      const tone = f ? f.tone : '#a5dc1e';
+      // barvu kolem celého okna má jen lednice na počítači, na telefonu by se kvůli ní zbytečně počítaly všechny police
+      (onPhone.matches ? $('show') : $('add-dialog')).style.setProperty('--tone', tone);
+      crossfade(document.querySelector('.backdrop'), tone);
+    }
     fizz.tint(f ? f.tone : '#a5dc1e');
     // na mobilu je panel s bublinkami do první volby schovaný, takže ještě nezná svou velikost
     if (first && $('add-dialog').open) { fizz.stop(); fizz.start(); }
@@ -1348,6 +1494,7 @@
     renderGain();
     $('add-save').disabled = !f;
     $('add-save').textContent = f ? (draft.id ? 'Uložit změny' : 'Zapsat') : 'Zapsat';
+    fitPanel();
     if (f && (changed || !animate)) {
       const img = can(f);
       $('show').replaceChildren(img);
@@ -1367,6 +1514,10 @@
       type: 'button', class: 'chip', onclick: () => { $('price').value = String(p).replace('.', ','); $('price-error').textContent = ''; },
     }, money(p))));
   }
+
+  // Na telefonu leží panel s cenou přes police, tak aby za něj šlo dojet: police mají dole o jeho výšku víc místa.
+  function fitPanel() { $('shelves').style.setProperty('--covered', `${onPhone.matches ? Math.max(0, document.querySelector('.stage').offsetHeight - 22) : 0}px`); }
+  new ResizeObserver(fitPanel).observe(document.querySelector('.stage'));
 
   // Plechovka se lehce natáčí za myší.
   $('add-form').addEventListener('pointermove', e => {
@@ -1801,11 +1952,13 @@
     if ($('add-dialog').open) setDraftDate(draft.date);
     return true;
   }
+  const stamp = () => JSON.stringify([entries, [...saved.values()].map(f => ({ ...f, image: f.image && [f.image.length, f.image.slice?.(-60)] }))]);
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;
+    const was = stamp();
     try { await reload(); } catch { return; }
-    checkDay();
-    render();
+    // když se mezitím nic nezměnilo, nekreslí se a appka je hned připravená
+    if (checkDay() || stamp() !== was || broken.size) render();
     celebrate();
     greetRewards();
   });
