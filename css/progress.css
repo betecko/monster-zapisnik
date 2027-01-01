@@ -163,7 +163,7 @@
   .progress { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .top-actions .news::after { top: 5px; right: auto; left: calc(50% + 11px); }
+  .top-actions .news::after { top: 5px; right: auto; left: calc(50% + 9px); box-shadow: 0 0 0 2px #1a2123; }
   .level { gap: 28px; }
   .album-shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .badges ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }

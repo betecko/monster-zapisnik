@@ -1,6 +1,18 @@
 (() => {
   const $ = id => document.getElementById(id);
 
+  // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
+  // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
+  // když na sobě ty tři soubory závisí.
+  window.VERZE = '2';
+  try {
+    if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
+      sessionStorage.setItem('znovu', 'ano');
+      location.reload();
+      return;
+    }
+  } catch { /* bez úložiště se jen nenačte znovu */ }
+
   // ---------- Pomůcky ----------
 
   function h(tag, props, ...kids) {
@@ -120,6 +132,11 @@
 
   const openDialogs = () => [...document.querySelectorAll('dialog[open]')];
 
+  // Kroužek fokusu patří ke klávesnici. Jestli ho ukázat i po fokusu ze skriptu, si každý prohlížeč odhaduje po svém,
+  // tak ať po zavření lednice prstem nezůstane svítit kolem plusu.
+  let byKeys = false;
+  ['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => { byKeys = type === 'keydown'; }, true));
+
   document.querySelectorAll('dialog').forEach(dialog => {
     // Klik vedle okna ho zavře. Tah, který začal uvnitř (označování textu), ne.
     let pressedOutside = false;
@@ -130,7 +147,7 @@
     dialog.addEventListener('close', () => {
       placeToast();
       settleViewport();
-      if (!openDialogs().length && document.activeElement === document.body) $('plus').focus({ preventScroll: true });
+      if (!openDialogs().length && document.activeElement === document.body) $('plus').focus({ preventScroll: true, focusVisible: byKeys });
     });
   });
 
@@ -711,10 +728,6 @@
     prog = progressOf(entries);
     const part = prog.into / prog.need;
 
-    // živé ikony ve spodní liště: dnešní datum, level a kus cesty k dalšímu
-    $('dock-day').textContent = new Date().getDate();
-    $('dock-level').textContent = prog.level;
-    $('dock-arc').style.strokeDasharray = `${Math.round(part * 100)} 100`;
     $('tab-progress').setAttribute('aria-label', `Postup, level ${prog.level}`);
 
     const now = new Date(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
@@ -869,20 +882,177 @@
     }
     return { steps, time: 420 + far * 30 };
   }
-  function pourPill(tab) {
-    const pill = $('dock-pill'), wide = pill.offsetWidth;
-    if (!wide || isCalm()) return;
-    // vychází se z místa, kde je kapka právě teď, i když ještě dobíhá
-    const now = new DOMMatrixReadOnly(getComputedStyle(pill).transform);
-    const from = { l: now.e, r: now.e + wide * now.a, n: wide }, to = tab.offsetLeft - pill.offsetLeft;
-    if (Math.abs(to + wide / 2 - (from.l + from.r) / 2) < 1) return;
-    pill.getAnimations().forEach(a => a.cancel());
-    const { steps, time } = pourSteps(from, { l: to, r: to + wide });
-    pill.animate(steps.map(({ l, r, thin }) => ({ transform: `translateX(${l.toFixed(2)}px) scale(${((r - l) / wide).toFixed(4)}, ${thin.toFixed(4)})` })), { duration: time });
+
+  // Bublinka ve spodní liště je sklíčko s kulatými konci v každé šířce: levý konec dělá okénko pill, pravý okénko end
+  // v něm. Uvnitř (lens) je obarvená kopie všech záložek, která jede proti nim, takže stojí na místě a zabarví se jen
+  // to, kam bublinka zrovna sahá. Hýbe se jen s transform a opacity.
+  const dock = $('tab-home').parentElement;
+  const lens = h('i', { class: 'dock-lens', id: 'dock-lens' }, PAGES.map(p => $(`tab-${p}`).firstElementChild.cloneNode(true)));
+  const lights = [0, 1].map(() => h('i', { class: 'dock-lit' }, h('i', { class: 'dock-edge' })));
+  const pillEnd = h('i', { class: 'dock-end', id: 'dock-end' }, lights[0], lens), shade = h('i', { class: 'dock-shade', 'aria-hidden': 'true' });
+  const pill = h('i', { class: 'dock-pill', id: 'dock-pill', 'aria-hidden': 'true' }, pillEnd, lights[1]);
+  dock.append(shade, pill);
+  const clamp = (x, min, max) => Math.min(max, Math.max(min, x)), blend = (a, b, t) => a + (b - a) * t;
+  const slotWide = () => (parseFloat(getComputedStyle(pill).width) || 0) / PAGES.length;
+  const slotAt = (x, wide) => clamp(Math.floor(x / wide), 0, PAGES.length - 1);
+
+  // Podoba bublinky: okraje l a r, výška thin, zvětšení obsahu zoom a nadzvednutí lift (0 leží, 1 drží ji prst),
+  // wide je šířka jedné záložky. Vrací styly všech částí, stejné pro animaci i pro tažení prstem.
+  function dockLook({ l, r, thin, zoom, lift }, wide) {
+    const full = wide * PAGES.length, n = x => x.toFixed(4), opacity = n(clamp(lift, 0, 1));
+    return [
+      [pill, { transform: `translateX(${n(l)}px) scale(${n(thin)})` }],
+      [pillEnd, { transform: `translateX(${n((r - l) / thin - full)}px)` }],
+      [lens, { transform: `translateX(${n(full + ((l + r) / 2 * (1 - zoom) - r) / thin)}px) scale(${n(zoom / thin)})` }],
+      [shade, { transform: `translateX(${n(l)}px) scale(${n((r - l) / wide)}, ${n(thin)})`, opacity }],
+      ...lights.map(el => [el, { opacity }]),
+    ];
   }
+  const lying = (i, wide) => ({ l: i * wide, r: (i + 1) * wide, thin: 1, zoom: 1, lift: 0 });
+  const middle = s => (s.l + s.r) / 2;
+
+  let slot = -1; // záložka, na které bublinka leží nebo kam zrovna teče
+  const putSlot = i => { slot = i; pill.style.setProperty('--slot', i); };
+  let flow = null; // pohyb, který právě běží: { steps, time, moves }
+  const stopFlow = () => { flow?.moves.forEach(m => m.cancel()); flow = null; };
+  // Kde je bublinka právě teď, i uprostřed pohybu, a jak rychle jede (v bodech za sekundu)
+  function dockNow(at, wide) {
+    if (!flow) return { ...lying(at, wide), speed: 0 };
+    const k = clamp((flow.moves[0].currentTime || 0) / flow.time, 0, 1) * (flow.steps.length - 1), a = flow.steps[Math.floor(k)], b = flow.steps[Math.ceil(k)];
+    return { ...Object.fromEntries(Object.keys(a).map(x => [x, blend(a[x], b[x], k % 1)])), speed: (middle(b) - middle(a)) * (flow.steps.length - 1) / flow.time * 1000 };
+  }
+  function startFlow(steps, time, wide) {
+    stopFlow();
+    const looks = steps.map(s => dockLook(s, wide));
+    const moves = looks[0].map(([el], i) => el.animate(looks.map(l => l[i][1]), { duration: time }));
+    const mine = flow = { steps, time, moves };
+    moves[0].onfinish = () => { if (flow === mine) flow = null; };
+  }
+  // Ikona se pod bublinkou krátce ozve: kalendář nadskočí, pohár se zakývá, sloupce vyrostou a ozubené kolo se pootočí
+  // (o šestinu otáčky, takže na konci vypadá stejně jako na začátku).
+  const WAKE = {
+    home: ['scale(1)', 'scale(.9)', 'scale(1.12)', 'scale(1)'],
+    progress: ['rotate(0deg)', 'rotate(-11deg) scale(1.06)', 'rotate(8deg) scale(1.08)', 'rotate(0deg)'],
+    stats: ['scale(1, 1)', 'scale(1, .6)', 'scale(1, 1.13)', 'scale(1, 1)'],
+    settings: ['rotate(0deg)', 'rotate(24deg) scale(1.03)', 'rotate(66deg) scale(1.05)', 'rotate(60deg)'],
+  };
+  function wakeIcon(i, delay) {
+    const icon = lens.children[i].firstElementChild;
+    icon.getAnimations().forEach(a => a.cancel());
+    icon.animate(WAKE[PAGES[i]].map(transform => ({ transform, easing: 'ease-in-out' })), { duration: 440, delay });
+  }
+
+  // Klepnutí: bublinka se na novou záložku přelije.
+  function pourPill(to) {
+    const was = slot, wide = was < 0 || to === was || isCalm() ? 0 : slotWide();
+    if (to === was) return;
+    const now = wide && dockNow(was, wide);
+    putSlot(to);
+    if (!wide) { stopFlow(); return; }
+    const { steps, time } = pourSteps({ l: now.l, r: now.r, n: wide }, { l: to * wide, r: (to + 1) * wide });
+    // z držené nebo ještě dobíhající podoby se přejde plynule a sklo se cestou rozsvítí
+    startFlow(steps.map(({ l, r, thin }, i) => {
+      const t = i / (steps.length - 1), q = clamp(t / .4, 0, 1);
+      return { l, r, thin: blend(now.thin, thin, q), zoom: blend(now.zoom, 1, q), lift: Math.max(blend(now.lift, 0, q), Math.sin(Math.PI * clamp(t / .85, 0, 1)) * .7) };
+    }), time, wide);
+    wakeIcon(to, time * .4);
+  }
+
+  // Přetažení: kdo na liště podrží prst nebo jím táhne do strany, nadzvedne bublinku a ta jede za ním. Po puštění
+  // doskočí na záložku pod prstem a otevře ji. Krátké klepnutí zůstává obyčejným klepnutím.
+  const HOLD = 130; // ms
+  const AWAY = 90; // o kolik bodů nad nebo pod lištou už prst žádnou záložku nevybírá
+  const spring = (s, goal, speed, damp, dt) => { s.v += ((goal - s.p) * speed * speed - 2 * damp * speed * s.v) * dt; s.p += s.v * dt; };
+  // V ruce je větší než záložka, v pohybu se protáhne a ztenčí. Přes okraj lišty smí jen o pár bodů, pak se zmáčkne.
+  function heldShape(pos, lift, wide) {
+    const pull = Math.min(.26, Math.abs(pos.v) / 5200), half = wide * (1 + .2 * lift + pull) / 2, slack = Math.max(0, 7.5 * lift);
+    return {
+      l: Math.max(-slack, pos.p - half), r: Math.min(PAGES.length * wide + slack, pos.p + half),
+      thin: (1 + .27 * lift) * (1 - pull * .45), zoom: 1 + .13 * lift, lift,
+    };
+  }
+  let hand = null, swallow = false; // hand = prst na liště, swallow = zahodit klepnutí dopočítané po tažení
+  const dropLook = () => [pill, pillEnd, lens, shade, ...lights].forEach(el => { el.style.transform = ''; el.style.opacity = ''; });
+
+  function liftPill() {
+    clearTimeout(hand.timer);
+    const wide = slotWide(), now = dockNow(slot, wide), pos = { p: middle(now), v: now.speed }, held = heldShape(pos, now.lift, wide);
+    Object.assign(hand, {
+      on: true, wide, pos, up: { p: now.lift, v: 0 }, over: slotAt(hand.x - hand.left, wide), time: 0,
+      // chycená uprostřed přelévání nesmí poskočit: rozdíl tvarů se vytratí až během pár snímků
+      rest: { l: now.l - held.l, r: now.r - held.r, thin: now.thin - held.thin, zoom: now.zoom - held.zoom }, fade: 1,
+    });
+    dock.classList.add('held');
+    try { dock.setPointerCapture(hand.id); } catch { /* prst už je pryč */ }
+    followFinger(0);
+    stopFlow();
+  }
+  function followFinger(now) {
+    const { wide, pos, up } = hand, x = hand.x - hand.left, away = Math.abs(hand.y - hand.mid) > AWAY;
+    const over = away ? slot : slotAt(x, wide), goal = away ? (slot + .5) * wide : clamp(x, wide / 2, (PAGES.length - .5) * wide);
+    if (isCalm()) { Object.assign(pos, { p: goal, v: 0 }); up.p = 1; } else {
+      const dt = hand.time ? Math.min(.034, (now - hand.time) / 1000) : 1 / 60;
+      for (let i = 0; i < 6; i++) { spring(pos, goal, 46, .84, dt / 6); spring(up, 1, 19, .6, dt / 6); }
+      hand.fade *= Math.exp(-dt * 20);
+    }
+    hand.time = now;
+    const shape = heldShape(pos, up.p, wide);
+    if (!isCalm()) for (const x in hand.rest) shape[x] += hand.rest[x] * hand.fade;
+    dockLook(shape, wide).forEach(([el, style]) => Object.assign(el.style, style));
+    if (over !== hand.over) {
+      hand.over = over;
+      if (!isCalm()) wakeIcon(over, 40);
+      if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(6);
+    }
+    hand.frame = requestAnimationFrame(followFinger);
+  }
+  // Doskok se spočítá dopředu a pustí jako animace, takže neškubne, i když se zrovna kreslí nová stránka.
+  function dropPill(cancelled) {
+    const { on, timer, frame, wide, pos, up, over, moved, since } = hand, was = slot;
+    hand = null;
+    clearTimeout(timer);
+    if (!on) return;
+    cancelAnimationFrame(frame);
+    dock.classList.remove('held');
+    swallow = true;
+    if (!cancelled) putSlot(over);
+    if (!isCalm()) {
+      const steps = [];
+      for (let i = 0; i < 46; i++) {
+        steps.push(heldShape(pos, up.p, wide));
+        for (let k = 0; k < 4; k++) { spring(pos, (slot + .5) * wide, 23, .8, 1 / 240); spring(up, 0, 21, .58, 1 / 240); }
+      }
+      startFlow([...steps, lying(slot, wide)], steps.length * 1000 / 60, wide);
+    }
+    dropLook();
+    // pomalejší klepnutí na otevřenou záložku vyjede nahoru stejně jako rychlé
+    if (slot !== was || (!cancelled && !moved && performance.now() - since < 400)) openPage(PAGES[slot]);
+  }
+
+  dock.addEventListener('pointerdown', e => {
+    swallow = false;
+    if (hand || !e.isPrimary || e.button || !onPhone.matches) return;
+    const box = dock.getBoundingClientRect();
+    hand = { id: e.pointerId, from: { x: e.clientX, y: e.clientY }, x: e.clientX, y: e.clientY, left: box.left + 4, mid: (box.top + box.bottom) / 2, since: performance.now(), timer: setTimeout(liftPill, HOLD) };
+  });
+  addEventListener('pointermove', e => {
+    if (e.pointerId !== hand?.id) return;
+    const dx = Math.abs(e.clientX - hand.from.x), dy = Math.abs(e.clientY - hand.from.y);
+    Object.assign(hand, { x: e.clientX, y: e.clientY });
+    if (Math.max(dx, dy) < 8) return;
+    hand.moved = true;
+    if (hand.on) return;
+    if (dx >= dy) liftPill();
+    else { clearTimeout(hand.timer); hand = null; } // tah nahoru nebo dolů bublinku nezajímá
+  });
+  addEventListener('pointerup', e => { if (e.pointerId === hand?.id) dropPill(false); });
+  addEventListener('pointercancel', e => { if (e.pointerId === hand?.id) dropPill(true); });
+  ['blur', 'resize'].forEach(type => addEventListener(type, () => { if (hand) dropPill(true); }));
+  dock.addEventListener('click', e => { if (swallow && e.detail) { e.stopPropagation(); e.preventDefault(); } swallow = false; }, true);
+
   function showPage(page) {
     if (!PAGES.includes(page)) page = 'home';
-    if (page !== pageNow()) pourPill($(`tab-${page}`));
+    pourPill(PAGES.indexOf(page));
     document.body.dataset.page = page;
     $('board').hidden = page === 'progress' || page === 'settings';
     $('progress').hidden = page !== 'progress';

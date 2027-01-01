@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="cs" data-verze="2">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -26,13 +26,13 @@
   <div class="page">
     <header class="top">
       <h1>Monster zápisník</h1>
-      <!-- Na telefonu spodní lišta. Ikona kalendáře ukazuje dnešní datum a ikona postupu level. -->
-      <nav class="top-actions" aria-label="Menu">
-        <i class="dock-pill" id="dock-pill" aria-hidden="true"></i>
-        <button type="button" class="btn quiet" id="tab-home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="face" x="3" y="4.200" width="18" height="16.800" rx="4.600"/><path d="M8 2.400v3.600M16 2.400v3.600"/><text id="dock-day" x="12" y="16.700"></text></svg><span>Kalendář</span></button>
-        <button type="button" class="btn quiet" id="tab-progress"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="face" cx="12" cy="12" r="9.600"/><circle class="arc" id="dock-arc" cx="12" cy="12" r="9.600" pathLength="100" transform="rotate(-90 12 12)"/><text id="dock-level" x="12" y="15.700"></text></svg><span>Postup</span></button>
-        <button type="button" class="btn quiet" id="tab-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M4.700 11.300h1.900q.5 0 .7.500l.5 1.200v6.700a1.300 1.300 0 0 1-1.300 1.300H4.800a1.300 1.300 0 0 1-1.300-1.300V13l.5-1.200q.2-.5.7-.5zM11 3h2q.5 0 .7.500l.5 1.200v15a1.300 1.300 0 0 1-1.300 1.300h-1.800a1.300 1.300 0 0 1-1.300-1.300v-15l.5-1.200q.2-.5.7-.5zM17.400 7.300h1.900q.5 0 .7.500l.5 1.200v10.700a1.300 1.300 0 0 1-1.300 1.300h-1.700a1.300 1.300 0 0 1-1.300-1.300V9l.5-1.200q.2-.5.7-.5z"/></svg><span>Přehled</span></button>
-        <button type="button" class="btn quiet" id="tab-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="face" fill-rule="evenodd" d="M10.16 5.14L10.27 2.66L13.73 2.66L13.84 5.14L15.55 5.85L17.38 4.17L19.83 6.62L18.15 8.45L18.86 10.16L21.34 10.27L21.34 13.73L18.86 13.84L18.15 15.55L19.83 17.38L17.38 19.83L15.55 18.15L13.84 18.86L13.73 21.34L10.27 21.34L10.16 18.86L8.45 18.15L6.62 19.83L4.17 17.38L5.85 15.55L5.14 13.84L2.66 13.73L2.66 10.27L5.14 10.16L5.85 8.45L4.17 6.62L6.62 4.17L8.45 5.85ZM12 8.700a3.300 3.300 0 1 0 0 6.600 3.300 3.300 0 0 0 0-6.600z"/></svg><span>Nastavení</span></button>
+      <!-- Na telefonu spodní lišta. Bublinku, která jde chytit a přetáhnout, do ní přidá js/app.js.
+           Ikony: Fluent UI System Icons od Microsoftu, licence MIT v icons/LICENSE-fluent.txt. -->
+      <nav class="top-actions" id="dock" aria-label="Menu">
+        <button type="button" class="btn quiet" id="tab-home" aria-current="page"><span class="dock-face"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8.5V17.75C21 19.5449 19.5449 21 17.75 21H6.25C4.45507 21 3 19.5449 3 17.75V8.5H21ZM7.25 15C6.55964 15 6 15.5596 6 16.25C6 16.9404 6.55964 17.5 7.25 17.5C7.94036 17.5 8.5 16.9404 8.5 16.25C8.5 15.5596 7.94036 15 7.25 15ZM12 15C11.3096 15 10.75 15.5596 10.75 16.25C10.75 16.9404 11.3096 17.5 12 17.5C12.6904 17.5 13.25 16.9404 13.25 16.25C13.25 15.5596 12.6904 15 12 15ZM7.25 10.5C6.55964 10.5 6 11.0596 6 11.75C6 12.4404 6.55964 13 7.25 13C7.94036 13 8.5 12.4404 8.5 11.75C8.5 11.0596 7.94036 10.5 7.25 10.5ZM12 10.5C11.3096 10.5 10.75 11.0596 10.75 11.75C10.75 12.4404 11.3096 13 12 13C12.6904 13 13.25 12.4404 13.25 11.75C13.25 11.0596 12.6904 10.5 12 10.5ZM16.75 10.5C16.0596 10.5 15.5 11.0596 15.5 11.75C15.5 12.4404 16.0596 13 16.75 13C17.4404 13 18 12.4404 18 11.75C18 11.0596 17.4404 10.5 16.75 10.5ZM17.75 3C19.5449 3 21 4.45507 21 6.25V7H3V6.25C3 4.45507 4.45507 3 6.25 3H17.75Z"/></svg><span>Kalendář</span></span></button>
+        <button type="button" class="btn quiet" id="tab-progress"><span class="dock-face"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2536 2C16.4119 2 17.3657 2.87524 17.4899 4.00044L18.7576 4C19.6758 4 20.4288 4.70711 20.5018 5.60647L20.5076 5.75V8.75C20.5076 10.483 19.1512 11.8992 17.4421 11.9949L17.2318 12.0007C16.564 14.0909 14.7334 15.6615 12.5007 15.9517L12.5001 17.5H14.2536C15.9866 17.5 17.4028 18.8565 17.4984 20.5656L17.5036 20.75V21.25C17.5036 21.6297 17.2214 21.9435 16.8554 21.9932L16.7536 22H6.75056C6.37086 22 6.05707 21.7178 6.00741 21.3518L6.00056 21.25V20.75C6.00056 19.017 7.35702 17.6008 9.06614 17.5051L9.25056 17.5H11.0001L11.0004 15.9513C8.76915 15.6601 6.93987 14.09 6.27235 12.0007L6.24609 12C4.45117 12 2.99609 10.5449 2.99609 8.75V5.75C2.99609 4.7835 3.7796 4 4.74609 4L6.01424 4.00044C6.13841 2.87524 7.09227 2 8.25056 2H15.2536ZM18.7576 5.5H17.5036V10.4829C18.3036 10.3703 18.93 9.71683 19.0009 8.90415L19.0076 8.75V5.75C19.0076 5.63165 18.9254 5.53251 18.815 5.5066L18.7576 5.5ZM6.00056 5.5H4.74609C4.60802 5.5 4.49609 5.61193 4.49609 5.75V8.75C4.49609 9.63317 5.15031 10.3635 6.00056 10.4829V5.5Z"/></svg><span>Postup</span></span></button>
+        <button type="button" class="btn quiet" id="tab-stats"><span class="dock-face"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 10V21H3.75C3.33579 21 3 20.6642 3 20.25V12.25C3 11.0074 4.00736 10 5.25 10H7.5ZM12.75 3C13.9926 3 15 4.00736 15 5.25V21H9V5.25C9 4.00736 10.0074 3 11.25 3H12.75ZM18.75 7C19.9926 7 21 8.00736 21 9.25V20.25C21 20.6642 20.6642 21 20.25 21H16.5V7H18.75Z"/></svg><span>Přehled</span></span></button>
+        <button type="button" class="btn quiet" id="tab-settings"><span class="dock-face"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0122 2.25C12.7462 2.25846 13.4773 2.34326 14.1937 2.50304C14.5064 2.57279 14.7403 2.83351 14.7758 3.15196L14.946 4.67881C15.0231 5.37986 15.615 5.91084 16.3206 5.91158C16.5103 5.91188 16.6979 5.87238 16.8732 5.79483L18.2738 5.17956C18.5651 5.05159 18.9055 5.12136 19.1229 5.35362C20.1351 6.43464 20.8889 7.73115 21.3277 9.14558C21.4223 9.45058 21.3134 9.78203 21.0564 9.9715L19.8149 10.8866C19.4607 11.1468 19.2516 11.56 19.2516 11.9995C19.2516 12.4389 19.4607 12.8521 19.8157 13.1129L21.0582 14.0283C21.3153 14.2177 21.4243 14.5492 21.3297 14.8543C20.8911 16.2685 20.1377 17.5649 19.1261 18.6461C18.9089 18.8783 18.5688 18.9483 18.2775 18.8206L16.8712 18.2045C16.4688 18.0284 16.0068 18.0542 15.6265 18.274C15.2463 18.4937 14.9933 18.8812 14.945 19.3177L14.7759 20.8444C14.741 21.1592 14.5122 21.4182 14.204 21.4915C12.7556 21.8361 11.2465 21.8361 9.79803 21.4915C9.48991 21.4182 9.26105 21.1592 9.22618 20.8444L9.05736 19.32C9.00777 18.8843 8.75434 18.498 8.37442 18.279C7.99451 18.06 7.5332 18.0343 7.1322 18.2094L5.72557 18.8256C5.43422 18.9533 5.09403 18.8833 4.87678 18.6509C3.86462 17.5685 3.11119 16.2705 2.6732 14.8548C2.57886 14.5499 2.68786 14.2186 2.94485 14.0293L4.18818 13.1133C4.54232 12.8531 4.75147 12.4399 4.75147 12.0005C4.75147 11.561 4.54232 11.1478 4.18771 10.8873L2.94516 9.97285C2.6878 9.78345 2.5787 9.45178 2.67337 9.14658C3.11212 7.73215 3.86594 6.43564 4.87813 5.35462C5.09559 5.12236 5.43594 5.05259 5.72724 5.18056L7.12762 5.79572C7.53056 5.97256 7.9938 5.94585 8.37577 5.72269C8.75609 5.50209 9.00929 5.11422 9.05817 4.67764L9.22824 3.15196C9.26376 2.83335 9.49786 2.57254 9.8108 2.50294C10.5281 2.34342 11.26 2.25865 12.0122 2.25ZM11.9997 8.99995C10.3428 8.99995 8.9997 10.3431 8.9997 12C8.9997 13.6568 10.3428 15 11.9997 15C13.6565 15 14.9997 13.6568 14.9997 12C14.9997 10.3431 13.6565 8.99995 11.9997 8.99995Z"/></svg><span>Nastavení</span></span></button>
       </nav>
     </header>
 
@@ -266,5 +266,14 @@
   <script src="js/morph.js"></script>
   <script src="js/wrapped.js"></script>
   <script src="js/app.js"></script>
+  <script>
+    // k nové stránce dorazil starý skript nebo styly, viz začátek js/app.js
+    {
+      const root = document.documentElement, is = getComputedStyle(root).getPropertyValue('--verze').trim();
+      if (window.VERZE !== root.dataset.verze || is !== root.dataset.verze) {
+        if (!sessionStorage.getItem('znovu')) { sessionStorage.setItem('znovu', 'ano'); location.reload(); }
+      } else sessionStorage.removeItem('znovu');
+    }
+  </script>
 </body>
 </html>

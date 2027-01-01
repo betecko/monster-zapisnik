@@ -7,6 +7,7 @@
 
 :root {
   color-scheme: dark;
+  --verze: 2; /* viz začátek js/app.js */
 
   --bg: #0a0d0e;
   --panel: #141a1d;
@@ -696,11 +697,13 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   :root {
     --inset: var(--safe-b);
     --inset-max: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
-    --dock: 66px;
+    --dock: 62px;
+    /* plus stojí vedle lišty, oba jsou u kraje zarovnané s obsahem */
+    --plus: 62px;
+    --dock-gap: 9px;
+    --dock-side: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), (100vw - 460px) / 2);
     /* --lack: kolik displeje iPhone appce hned po startu ještě nepřidal (fitScreen v js/app.js) */
     --dock-up: calc(max(10px, var(--inset) - 12px) - var(--lack, 0px));
-    /* plus s lemem má 80 px, zbytek je mezera, ať na něj zvýraznění vedle nenaráží */
-    --mid: 88px;
     /* když stránka pod hodiny nesahá, plynule naváže na jednobarevný proužek nad ní */
     --blend: max(0px, 130px - 3 * var(--safe-t));
   }
@@ -747,69 +750,108 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   .facts dd { text-align: left; }
   .facts dd span { font-size: 26px; }
 
-  /* spodní lišta u palce, plus uprostřed */
+  /* ----- spodní lišta u palce: sklo se čtyřmi záložkami a vedle něj plus ----- */
   .top { margin: 0; }
   .top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .top-actions {
+    --word: 10.5px;
     position: fixed;
     z-index: 4;
-    left: max(12px, env(safe-area-inset-left));
-    right: max(12px, env(safe-area-inset-right));
+    left: var(--dock-side);
+    right: calc(var(--dock-side) + var(--plus) + var(--dock-gap));
     bottom: var(--dock-up);
     height: var(--dock);
-    max-width: 440px;
-    margin: 0 auto;
+    margin: 0;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) var(--mid) repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 4px;
-    border-radius: 28px;
-    background: linear-gradient(rgb(46 57 60 / .8), rgb(22 29 31 / .86));
-    -webkit-backdrop-filter: blur(22px) saturate(1.7);
-    backdrop-filter: blur(22px) saturate(1.7);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 0 0 1px rgb(255 255 255 / .08), 0 14px 34px rgb(0 0 0 / .65);
+    border-radius: 99px;
+    background: linear-gradient(rgb(255 255 255 / .09), rgb(255 255 255 / .02) 60%), rgb(20 26 28 / .56);
+    -webkit-backdrop-filter: blur(16px) saturate(2);
+    backdrop-filter: blur(16px) saturate(2);
+    box-shadow: 0 14px 34px rgb(0 0 0 / .5), 0 2px 6px rgb(0 0 0 / .34);
+    /* prst na liště patří bublince, ne posouvání stránky */
+    touch-action: none;
+    transition: scale .4s cubic-bezier(.3, 1.5, .5, 1);
   }
-  /* obsah se pod lištou ztrácí do tmy */
-  .page::after { content: ""; position: fixed; z-index: 3; inset: auto 0 0; height: calc(var(--dock) + var(--dock-up) + 46px); background: linear-gradient(transparent, rgb(6 8 9 / .94) 64%); pointer-events: none; }
+  .top-actions.held { scale: 1.02; }
+  .calm .top-actions.held { scale: 1; }
+
+  /* hrana skla: světlo na ni dopadá shora a dole se trochu odrazí */
+  .top-actions::before, .plus::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(168deg, rgb(255 255 255 / .46), rgb(255 255 255 / .13) 30%, rgb(255 255 255 / .06) 62%, rgb(255 255 255 / .26));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  /* obsah se pod lištou ztrácí do tmy, ale jen tolik, aby pod sklem ještě prosvítal */
+  .page::after { content: ""; position: fixed; z-index: 3; inset: auto 0 0; height: calc(var(--dock) + var(--dock-up) + 40px); background: linear-gradient(transparent, rgb(6 8 9 / .5) 42%, rgb(6 8 9 / .92)); pointer-events: none; }
   .short .page::after { background: linear-gradient(transparent, var(--bg) 64%); }
 
   /* lišta se ukáže, až když ji appka umí postavit na místo */
   body:not([data-page]) :is(.top-actions, .plus) { visibility: hidden; }
 
-  .top-actions .dock-pill {
-    --slot: 0;
-    display: block;
+  .top-actions .btn.quiet { position: relative; min-height: 0; height: 100%; padding: 0; border-radius: 99px; background: none; }
+  .top-actions #tab-stats { display: block; }
+  .dock-face { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--dock-air, 2px); height: 100%; color: #ccd5d3; font: 600 var(--word)/1.2 var(--text); letter-spacing: -.005em; white-space: nowrap; transition: scale .2s; }
+  .top-actions .dock-face svg { display: block; width: var(--dock-icon, 26px); height: var(--dock-icon, 26px); fill: currentColor; stroke: none; }
+  .top-actions .btn:active .dock-face { scale: .93; }
+
+  /* Bublinka. Kulaté konce má v každé šířce: levý dělá okénko .dock-pill, pravý okénko .dock-end v něm. Uvnitř je
+     obarvená kopie záložek (.dock-lens), která jede proti nim, takže stojí na místě a zabarví se jen to pod sklem. */
+  .dock-pill, .dock-end, .dock-lens, .dock-lit, .dock-shade { position: absolute; pointer-events: none; }
+  .top-actions .dock-pill { --slot: 0; display: block; inset: 4px; overflow: hidden; border-radius: 99px 0 0 99px; transform: translateX(calc(var(--slot) * 25%)); transform-origin: 0 50%; will-change: transform; }
+  .dock-end { inset: 0; overflow: hidden; border-radius: 0 99px 99px 0; background: linear-gradient(#4a5255, #2c3336); transform: translateX(-75%); will-change: transform; }
+  .dock-lens { inset: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); transform: translateX(calc(75% - var(--slot) * 25%)); transform-origin: 0 50%; will-change: transform; }
+  .dock-lens .dock-face { color: #c3f345; }
+  .dock-lens > :nth-child(3) svg { transform-origin: 50% 87.5%; }
+
+  /* hrana bublinky: vlevo nahoře a vpravo dole se blýskne a uprostřed se ztratí. Širší než oblouk být nesmí, u úzké
+     bublinky by z druhého konce vyčnívala. */
+  .dock-pill::after, .dock-end::after, .dock-edge {
+    content: "";
     position: absolute;
-    top: 4px;
-    bottom: 4px;
-    left: 4px;
-    width: calc((100% - 8px - var(--mid)) / 4);
-    border-radius: 24px;
-    background: radial-gradient(80% 90% at 50% 0, rgb(189 241 63 / .34), rgb(165 220 30 / .13));
-    box-shadow: inset 0 0 0 1px rgb(189 241 63 / .34), inset 0 0 14px rgb(165 220 30 / .16);
-    transform: translateX(calc(var(--slot) * 100% + var(--gap, 0px)));
-    transform-origin: 0 50%;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: calc(var(--dock) / 2);
+    padding: 1px 0 1px 1px;
+    border-radius: 99px 0 0 99px;
+    background: linear-gradient(rgb(255 255 255 / .34), rgb(255 255 255 / .17) 46%, rgb(255 255 255 / .1)) 0 0 / calc(100% - 2px) 100% no-repeat;
+    -webkit-mask: linear-gradient(90deg, #000 55%, transparent), linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: source-in, xor;
+    mask: linear-gradient(90deg, #000 55%, transparent) intersect, linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
   }
-  [data-page="progress"] .top-actions .dock-pill { --slot: 1; }
-  [data-page="stats"] .top-actions .dock-pill { --slot: 2; --gap: var(--mid); }
-  [data-page="settings"] .top-actions .dock-pill { --slot: 3; --gap: var(--mid); }
+  .dock-end::after, .dock-end .dock-edge { left: auto; right: 0; scale: -1 1; background-image: linear-gradient(rgb(255 255 255 / .16), rgb(255 255 255 / .13) 46%, rgb(255 255 255 / .22)); }
+  .dock-end::before { content: ""; position: absolute; inset: 0; border: solid; border-width: 1px 0; border-color: rgb(255 255 255 / .26) transparent rgb(255 255 255 / .17); }
 
-  .top-actions .btn { position: relative; min-height: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 0 1px; border-radius: 24px; background: none; color: #c3cecd; font-size: 10.500px; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; }
-  .top-actions #tab-stats { display: flex; grid-column: 4; }
-  .top-actions .btn svg { display: block; width: 26px; height: 26px; stroke-width: 1.7; overflow: visible; }
-  .top-actions text { fill: currentColor; stroke: none; font-family: var(--tight); font-size: 10.400px; font-weight: 700; text-anchor: middle; }
-  .top-actions .face { fill: rgb(255 255 255 / .1); }
-  .top-actions .solid { fill: currentColor; stroke: none; }
-  .top-actions circle.face { stroke: rgb(255 255 255 / .26); stroke-width: 2.2; }
-  .top-actions .arc { stroke-width: 2.4; }
-  .top-actions [aria-current] { color: #fff; }
-  .top-actions [aria-current] svg { color: var(--go-hi); animation: tab-pop .44s cubic-bezier(.3, 1.5, .5, 1); }
-  .top-actions [aria-current] :is(rect, path).face { fill: var(--go-hi); }
-  .top-actions [aria-current] rect ~ text { fill: var(--go-ink); }
-  .top-actions [aria-current] circle ~ text { fill: #fff; }
-  .top-actions .btn:active svg { scale: .88; }
-  @keyframes tab-pop { from { scale: .72; } }
+  /* jak vypadá nadzvednutá: čiré sklo s ostrou hranou, zelený odlesk dole a stín pod sebou */
+  .dock-lit { inset: 0; opacity: 0; will-change: opacity; }
+  .dock-end > .dock-lit { border-radius: inherit; background: linear-gradient(rgb(255 255 255 / .2), rgb(255 255 255 / .05) 40%, transparent 62%), linear-gradient(transparent 56%, rgb(189 241 63 / .18)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .52), inset 0 -1px 0 rgb(214 250 130 / .46), inset 0 0 9px rgb(255 255 255 / .16); }
+  .dock-lit > .dock-edge { background-image: linear-gradient(rgb(255 255 255 / .42), rgb(255 255 255 / .28) 46%, rgb(222 250 150 / .4)); }
+  .dock-shade { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 99px; box-shadow: 0 6px 16px 1px rgb(0 0 0 / .6); transform-origin: 0 50%; opacity: 0; will-change: transform, opacity; }
 
-  .plus { left: 50%; right: auto; bottom: calc(var(--dock-up) + var(--dock) / 2 - 29px); width: 72px; height: 72px; margin-left: -36px; box-shadow: inset 0 0 0 5px rgb(255 255 255 / .18), inset 0 0 0 7px rgb(18 26 4 / .2), 0 0 0 4px #161d1f, 0 -1px 0 4px rgb(255 255 255 / .16), 0 0 34px rgb(165 220 30 / .55); }
+  .plus {
+    right: var(--dock-side);
+    bottom: calc(var(--dock-up) + (var(--dock) - var(--plus)) / 2);
+    width: var(--plus);
+    height: var(--plus);
+    background: linear-gradient(#c4f545, #9dd71b);
+    box-shadow: inset 0 -7px 12px -6px rgb(48 78 0 / .42), inset 0 6px 11px -6px rgb(255 255 255 / .7), 0 10px 26px -6px rgb(150 210 30 / .42), 0 3px 8px rgb(0 0 0 / .38);
+    transition: scale .34s cubic-bezier(.3, 1.6, .5, 1);
+  }
+  .plus::after { background: linear-gradient(168deg, rgb(255 255 255 / .85), rgb(255 255 255 / .2) 34%, transparent 62%, rgb(255 255 255 / .34)); }
+  .plus svg { width: 29px; height: 29px; stroke-width: 2.5; }
+  .plus:is(:hover, :active) { transform: none; }
+  .plus:active { scale: .9; transition-duration: .1s; }
 
   /* kalendář */
   /* výška je stálá, ať kalendář při listování neposkočí, když se s tlačítkem Dnes zmenší nadpis */
@@ -981,9 +1023,8 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
 @media (max-width: 374px) {
   .duel p { flex-direction: column; align-items: flex-start; gap: 3px; }
   .duel p + p { flex-direction: column-reverse; align-items: flex-end; }
-  :root { --mid: 82px; }
-  .plus { width: 66px; height: 66px; margin-left: -33px; }
-  .top-actions .btn { font-size: 10px; }
+  :root { --dock-gap: 7px; --dock-side: 12px; }
+  .top-actions { --word: 10px; }
   .tabs button { padding: 0 6px; font-size: 15px; }
   .can .tag span { padding: 3px 4px 4px; font-size: 14px; }
 }
@@ -991,10 +1032,8 @@ dialog::backdrop { background: rgb(3 5 6 / .86); }
   .month-nav { gap: 2px; }
   .month-nav .btn.icon { width: 44px; height: 44px; }
   .month-nav .btn.quiet { min-height: 44px; padding: 0 7px; }
-  :root { --mid: 76px; }
-  .plus { width: 60px; height: 60px; margin-left: -30px; }
-  .top-actions { left: 8px; right: 8px; }
-  .top-actions .btn { font-size: 9.5px; }
+  :root { --dock: 58px; --plus: 56px; --dock-gap: 6px; --dock-side: 8px; }
+  .top-actions { --word: 9.2px; --dock-icon: 24px; --dock-air: 1px; }
   .can .tag span { padding: 3px 2px 4px; font-size: 13.5px; }
   .tabs { padding-inline: 6px; }
   .tabs button { min-width: 44px; padding: 0 3px; font-size: 14px; }

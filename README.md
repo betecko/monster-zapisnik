@@ -46,6 +46,8 @@ Když smažeš data prohlížeče, zmizí i zápisky. Občas si proto v **Nastav
 | `js/db.js` | ukládání dat |
 | `sw.js` | běh bez internetu |
 
+Ikony ve spodní liště jsou z [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) od Microsoftu. Licence MIT je v `icons/LICENSE-fluent.txt`.
+
 ## Ochranné známky
 
 Soukromý fanouškovský projekt, který nemá nic společného s Monster Energy ani Red Bullem. Názvy, loga a obrázky plechovek patří jejich vlastníkům.
