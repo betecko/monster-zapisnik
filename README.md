@@ -30,7 +30,7 @@ Osobní zápisník vypitých energeťáků do mobilu. Klepneš na plus, vybereš
 
 Jen v tvém zařízení. Nikam se neposílají, není tu žádný účet ani server.
 
-Když smažeš data prohlížeče, zmizí i zápisky. Zapni si proto v **Nastavení** automatickou zálohu: každý den o půlnoci (nebo při prvním otevření potom) uloží všechno do jednoho souboru. Na iPhonu uložení do Souborů potvrdíš klepnutím. Stejným souborem zápisky přeneseš i do jiného telefonu.
+Když smažeš data prohlížeče, zmizí i zápisky. Zapni si proto v **Nastavení** automatickou zálohu. Hned ti uloží soubor se vším a každý den ve 3 ráno (nebo při prvním otevření potom) udělá nový. Na iPhonu jeho uložení potvrdíš klepnutím. Když o zápisky přijdeš nebo měníš telefon, soubor v Nastavení načti a pokračuješ tam, kde jsi skončil/a.
 
 ## Pro zvědavé
 

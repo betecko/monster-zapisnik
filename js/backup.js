@@ -1,4 +1,4 @@
-// Automatická záloha: kopie zápisků z každé půlnoci a k ní skutečný soubor tam, kde ho prohlížeč nechá appku přepisovat
+// Automatická záloha: kopie zápisků z každé noci (ve 3 ráno) a k ní skutečný soubor tam, kde ho prohlížeč nechá appku přepisovat
 // (Android a počítač, na iPhonu ne). Všechno leží ve vlastní databázi, ta se zápisky se kvůli tomu nemění.
 const Backup = (() => {
   const NAME = 'monster-zapisnik-zaloha', FILE = `${NAME}.json`;
@@ -49,7 +49,8 @@ const Backup = (() => {
     get: key => ask('readonly', s => s.get(key)),
     put: (key, value) => ask('readwrite', s => s.put(value, key)),
     remove: key => ask('readwrite', s => s.delete(key)),
-    pack: (entries, flavors) => JSON.stringify({ app: 'monster-zapisnik', version: 1, exportedAt: new Date().toISOString(), entries, flavors }),
+    // prefs = nastavení, se kterým se po ztrátě dat pokračuje. Starší zálohy ho nemají.
+    pack: (entries, flavors, prefs) => JSON.stringify({ app: 'monster-zapisnik', version: 1, exportedAt: new Date().toISOString(), entries, flavors, prefs }),
     canPick: () => typeof window.showSaveFilePicker === 'function',
     pick: () => window.showSaveFilePicker({ suggestedName: FILE, types: [{ description: 'Záloha Monster zápisníku', accept: { 'application/json': ['.json'] } }] }),
   };

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="cs" data-verze="8">
+<html lang="cs" data-verze="9">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
@@ -85,12 +85,11 @@
       </section>
 
       <h2>Záloha</h2>
-      <!-- Noc na kartě: vypnutá má jen srpek, zapnutá úplněk a hvězdy -->
+      <!-- Noc na kartě: vypnutá má jen srpek, zapnutím měsíc doroste do úplňku a vyjdou hvězdy -->
       <div class="night" id="night">
         <label class="set-row">
           <span class="set-pic moon" aria-hidden="true">
-            <svg viewBox="0 0 56 56"><path d="M34 8.500A20.500 20.500 0 1 0 47.500 35 17.500 17.500 0 0 1 34 8.500Z"/></svg>
-            <svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="20.500"/><g><circle cx="21" cy="22" r="4.600"/><circle cx="34.500" cy="31" r="6"/><circle cx="23" cy="36.500" r="2.800"/><circle cx="34" cy="17.500" r="2.400"/></g></svg>
+            <span class="phase"><i class="half"></i><i class="dark"></i><i class="lit"></i><svg viewBox="0 0 42 42"><circle cx="14" cy="15" r="4.600"/><circle cx="27.500" cy="24" r="6"/><circle cx="16" cy="29.500" r="2.800"/><circle cx="27" cy="10.500" r="2.400"/></svg></span>
           </span>
           <span class="set-text"><b>Automatická záloha</b><small id="auto-note"></small></span>
           <input type="checkbox" class="switch" id="auto" aria-describedby="auto-note">
@@ -105,7 +104,7 @@
         <span class="set-row pick">
           <input id="import" type="file" accept=".json,application/json" aria-label="Načíst zálohu ze souboru" aria-describedby="import-error">
           <span class="set-pic"><span class="set-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.500v-11M7.500 9 12 4.500 16.500 9M5 20h14"/></svg></span></span>
-          <span class="set-text" aria-hidden="true"><b>Načíst zálohu</b><small>Přidá se k&nbsp;tomu, co tu už máš.</small></span>
+          <span class="set-text" aria-hidden="true"><b>Načíst zálohu</b><small id="import-note"></small></span>
         </span>
       </div>
       <p class="error" id="import-error" role="alert"></p>
