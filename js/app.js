@@ -958,10 +958,10 @@
     wakeIcon(to, time * .4);
   }
 
-  // Přetažení: kdo na liště podrží prst nebo jím táhne do strany, nadzvedne bublinku a ta jede za ním. Po puštění
-  // doskočí na záložku pod prstem a otevře ji. Krátké klepnutí zůstává obyčejným klepnutím.
+  // Přetažení: kdo na liště podrží prst nebo jím táhne do strany, nadzvedne bublinku a ta jede za ním, ať je prst
+  // kdekoliv na obrazovce. Počítá se jen vlevo a vpravo. Po puštění doskočí na záložku, u které zrovna je, a otevře ji.
+  // Krátké klepnutí zůstává obyčejným klepnutím.
   const HOLD = 130; // ms
-  const AWAY = 90; // o kolik bodů nad nebo pod lištou už prst žádnou záložku nevybírá
   const spring = (s, goal, speed, damp, dt) => { s.v += ((goal - s.p) * speed * speed - 2 * damp * speed * s.v) * dt; s.p += s.v * dt; };
   // V ruce je větší než záložka, v pohybu se protáhne a ztenčí. Přes okraj lišty smí jen o pár bodů, pak se zmáčkne.
   function heldShape(pos, lift, wide) {
@@ -988,8 +988,8 @@
     stopFlow();
   }
   function followFinger(now) {
-    const { wide, pos, up } = hand, x = hand.x - hand.left, away = Math.abs(hand.y - hand.mid) > AWAY;
-    const over = away ? slot : slotAt(x, wide), goal = away ? (slot + .5) * wide : clamp(x, wide / 2, (PAGES.length - .5) * wide);
+    const { wide, pos, up } = hand, x = hand.x - hand.left;
+    const over = slotAt(x, wide), goal = clamp(x, wide / 2, (PAGES.length - .5) * wide);
     if (isCalm()) { Object.assign(pos, { p: goal, v: 0 }); up.p = 1; } else {
       const dt = hand.time ? Math.min(.034, (now - hand.time) / 1000) : 1 / 60;
       for (let i = 0; i < 6; i++) { spring(pos, goal, 46, .84, dt / 6); spring(up, 1, 19, .6, dt / 6); }
@@ -1029,26 +1029,33 @@
     if (slot !== was || (!cancelled && !moved && performance.now() - since < 400)) openPage(PAGES[slot]);
   }
 
-  dock.addEventListener('pointerdown', e => {
+  // První prst na obrazovce znamená, že předchozí už je pryč, i kdyby telefon jeho konec neohlásil.
+  addEventListener('pointerdown', e => {
+    if (hand && e.isPrimary) dropPill(true);
     swallow = false;
+  }, true);
+  dock.addEventListener('pointerdown', e => {
     if (hand || !e.isPrimary || e.button || !onPhone.matches) return;
     const box = dock.getBoundingClientRect();
-    hand = { id: e.pointerId, from: { x: e.clientX, y: e.clientY }, x: e.clientX, y: e.clientY, left: box.left + 4, mid: (box.top + box.bottom) / 2, since: performance.now(), timer: setTimeout(liftPill, HOLD) };
+    hand = { id: e.pointerId, from: { x: e.clientX, y: e.clientY }, x: e.clientX, left: box.left + 4, since: performance.now(), timer: setTimeout(liftPill, HOLD) };
   });
   addEventListener('pointermove', e => {
     if (e.pointerId !== hand?.id) return;
     const dx = Math.abs(e.clientX - hand.from.x), dy = Math.abs(e.clientY - hand.from.y);
-    Object.assign(hand, { x: e.clientX, y: e.clientY });
+    hand.x = e.clientX;
     if (Math.max(dx, dy) < 8) return;
     hand.moved = true;
     if (hand.on) return;
     if (dx >= dy) liftPill();
-    else { clearTimeout(hand.timer); hand = null; } // tah nahoru nebo dolů bublinku nezajímá
+    else { clearTimeout(hand.timer); hand.from = { x: e.clientX, y: e.clientY }; } // nahoru nebo dolů nic, čeká se, jestli prst zahne do strany
   });
+  // Bez tohohle si Chrome puštění ve švihu vyloží jako dojíždějící stránku a další klepnutí použije jen na její zastavení.
+  dock.addEventListener('touchmove', e => { if (hand?.on && e.cancelable) e.preventDefault(); }, { passive: false });
   addEventListener('pointerup', e => { if (e.pointerId === hand?.id) dropPill(false); });
   addEventListener('pointercancel', e => { if (e.pointerId === hand?.id) dropPill(true); });
-  ['blur', 'resize'].forEach(type => addEventListener(type, () => { if (hand) dropPill(true); }));
-  dock.addEventListener('click', e => { if (swallow && e.detail) { e.stopPropagation(); e.preventDefault(); } swallow = false; }, true);
+  ['blur', 'resize', 'visibilitychange'].forEach(type => addEventListener(type, () => { if (hand) dropPill(true); }));
+  // platí pro celou stránku: prst může pustit bublinku nad čímkoliv a druhý prst při tažení nic nemačká
+  addEventListener('click', e => { if ((swallow || hand?.on) && e.detail) { e.stopPropagation(); e.preventDefault(); } swallow = false; }, true);
 
   function showPage(page) {
     if (!PAGES.includes(page)) page = 'home';

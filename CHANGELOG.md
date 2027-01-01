@@ -6,7 +6,7 @@ Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí a
 
 ### Nové
 
-- **Přetahování bublinky.** Podrž prst na spodní liště, odjeď nad jinou záložku a pusť. Když prstem odjedeš vysoko nad lištu, nic se nepřepne.
+- **Přetahování bublinky.** Podrž prst na spodní liště, přejeď k jiné záložce a pusť. Jakmile bublinku chytíš, jede za prstem kdekoliv na obrazovce.
 - **Nová spodní lišta.** Je skleněná, má nové ikony a plus stojí vedle ní. Level teď najdeš jen v Postupu.
 - **Podpis** na konci Nastavení.
 
@@ -14,6 +14,7 @@ Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí a
 
 - Lišta na iPhonu už mezi záložkami neskáče nahoru a dolů a nezůstává pod ní šedý pruh.
 - Podržení prstu už neoznačuje text.
+- Klepnutí na Androidu hned po přetažení bublinky se už neztratí.
 - Po aktualizaci se nepomíchají staré a nové soubory. Když na slabém signálu dorazí jen část, appka se jednou sama načte znovu.
 
 ## 31. prosince 2026
