@@ -76,7 +76,7 @@
 /* co není vidět, to ať telefon vůbec nekreslí */
 html:has(.wrapped[open]) .page { visibility: hidden; }
 .wr { outline: 0; position: relative; width: 100%; height: 100%; container-type: size; color: var(--on); }
-.wr-stage { position: absolute; inset: 0; isolation: isolate; overflow: hidden; background: var(--bg); cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.wr-stage { position: absolute; inset: 0; isolation: isolate; overflow: hidden; background: var(--bg); cursor: pointer; touch-action: pan-y; }
 .wr-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wr-progress { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); right: calc(64px + max(20px, env(safe-area-inset-right))); display: flex; gap: 6px; }
 /* Barva je tu napsaná přímo. S currentColor Safari čárky po změně barvy nepřekreslilo a každá zůstala jiná. */

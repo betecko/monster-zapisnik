@@ -12,7 +12,7 @@ const FILES = [
 const isLasting = url => ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname) || (url.origin === self.location.origin && url.pathname.includes('/obrazky/'));
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -31,10 +31,12 @@ async function lasting(request) {
 }
 
 // Nejdřív síť. Když neodpoví do tří vteřin, vezme se uložená kopie.
+// GitHub dovoluje prohlížeči držet každý soubor deset minut. Bez no-cache by se po updatu potkala nová stránka
+// se starými styly nebo skripty.
 async function fresh(request) {
   const cache = await caches.open(APP);
   const have = () => cache.match(request, { ignoreSearch: true }).then(r => r || (request.mode === 'navigate' ? cache.match('./') : undefined));
-  const net = fetch(request).then(async got => {
+  const net = fetch(request.url, { cache: 'no-cache' }).then(async got => {
     if (got.ok) await cache.put(request, got.clone());
     return got;
   });
