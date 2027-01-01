@@ -4,7 +4,7 @@
   // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
   // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
   // když na sobě ty tři soubory závisí.
-  window.VERZE = '9';
+  window.VERZE = '10';
   try {
     if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
       sessionStorage.setItem('znovu', 'ano');
@@ -2039,13 +2039,22 @@
   }
   $('auto-go').addEventListener('click', () => (night.trouble ? fixFile() : openRestore()));
 
-  // moving = právě se přepnul přepínač, karta se má plynule roztáhnout nebo stáhnout
+  // moving = právě se přepnul přepínač, karta se má plynule roztáhnout nebo stáhnout. Při zapnutí se ale nejdřív
+  // dobarví měsíc (.rising) a noc padne, až když je v úplňku.
+  let rising = 0;
   function renderBackup(moving = false) {
     const { on, copy, file, sent, trouble } = night, card = $('night'), foot = $('auto-foot'), glide = moving && !isCalm();
+    if (moving === true) {
+      clearTimeout(rising);
+      rising = on && glide ? setTimeout(() => { rising = 0; renderBackup('night'); }, 1220) : 0;
+      card.classList.toggle('rising', rising > 0);
+    }
+    if (rising) return;
     const below = glide ? [...$('settings').children].slice([...$('settings').children].indexOf(card) + 1).filter(el => el.offsetParent) : [];
     const was = below.map(el => el.offsetTop), tall = card.offsetHeight;
     $('auto').checked = on;
     card.classList.toggle('on', on);
+    card.classList.remove('rising');
     $('auto-note').textContent = !on ? `Hned uloží soubor a\u00a0každý den ve\u00a03\u00a0ráno ${isApple ? 'připraví nový' : 'ho obnoví'}.` : file ? `Každý den ve\u00a03\u00a0ráno do ${file.name}` : 'Každý den ve\u00a03\u00a0ráno.';
     foot.hidden = !on;
     $('auto-last').textContent = trouble === 'ask' ? 'Do souboru teď nesmím psát, povol to prosím znovu.' : trouble ? 'Do souboru se nepovedlo zapsat. Vyber ho prosím znovu.'

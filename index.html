@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="cs" data-verze="9">
+<html lang="cs" data-verze="10">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
@@ -85,11 +85,11 @@
       </section>
 
       <h2>Záloha</h2>
-      <!-- Noc na kartě: vypnutá má jen srpek, zapnutím měsíc doroste do úplňku a vyjdou hvězdy -->
+      <!-- Noc na kartě: vypnutá má jen srpek, zapnutím se měsíc dobarví do úplňku a pak padne noc -->
       <div class="night" id="night">
         <label class="set-row">
           <span class="set-pic moon" aria-hidden="true">
-            <span class="phase"><i class="half"></i><i class="dark"></i><i class="lit"></i><svg viewBox="0 0 42 42"><circle cx="14" cy="15" r="4.600"/><circle cx="27.500" cy="24" r="6"/><circle cx="16" cy="29.500" r="2.800"/><circle cx="27" cy="10.500" r="2.400"/></svg></span>
+            <span class="phase"><i class="moon-gap"></i><i class="moon-lit"></i><svg viewBox="7.500 7.500 41 41"><circle cx="21" cy="22" r="4.600"/><circle cx="34.500" cy="31" r="6"/><circle cx="23" cy="36.500" r="2.800"/><circle cx="34" cy="17.500" r="2.400"/></svg></span>
           </span>
           <span class="set-text"><b>Automatická záloha</b><small id="auto-note"></small></span>
           <input type="checkbox" class="switch" id="auto" aria-describedby="auto-note">

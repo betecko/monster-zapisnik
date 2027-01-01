@@ -14,7 +14,7 @@
 
 :root {
   color-scheme: dark;
-  --verze: 9; /* viz začátek js/app.js */
+  --verze: 10; /* viz začátek js/app.js */
 
   --bg: #0a0d0e;
   --panel: #141a1d;
@@ -698,11 +698,11 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 .set-card h2 { font-size: 21px; }
 .set-card p { color: var(--ink-2); }
 
-/* Automatická záloha: zapnutím na kartě padne noc a měsíc doroste do úplňku. Hýbou se jen vrstvy, to telefon zvládne plynule. */
+/* Automatická záloha: zapnutím na kartě se měsíc dobarví do úplňku a padne noc. Hýbou se jen vrstvy, to telefon zvládne plynule. */
 .night { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .06)); }
 .night::before, .night::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity .45s; }
 .night::before { background: linear-gradient(165deg, #27408f, #16235a 48%, #101a3c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), inset 0 1px 0 rgb(255 255 255 / .18); }
-/* hvězdy vyjdou až s rostoucím měsícem */
+/* hvězdy vyjdou chvilku po setmění */
 .night::after {
   pointer-events: none;
   background:
@@ -713,26 +713,28 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
     radial-gradient(1.5px 1.5px at 83% 95%, #fff, transparent), radial-gradient(1px 1px at 55% 95%, rgb(255 255 255 / .7), transparent);
 }
 .night.on::before { opacity: 1; }
-.night.on::after { opacity: 1; transition: opacity .9s .9s; }
+.night.on::after { opacity: 1; transition: opacity .7s .25s; }
 .night.on .set-text small { color: #c3cdf0; }
 .night .set-row { min-height: 88px; }
-/* Měsíc jde fázemi jako na obloze: svítí levá půlka a přes ni leží tmavá elipsa, takže je vidět srpek. Ta se zúží do
-   čáry (půlměsíc) a z té se roztáhne světlá elipsa až do úplňku. Rychlosti obou půlek na sebe navazují. */
+/* Měsíc: šedá plocha s kulatou dírou, oříznutá do kolečka, takže je z ní vidět srpek. Zapnutím se díra zmenší a vyjede
+   ven (.rising), šedé kolo zežloutne, naskočí krátery a teprve pak na kartě padne noc (.on). */
 .moon { position: relative; display: grid; place-items: center; }
-.moon::before { content: ""; position: absolute; left: 50%; top: 50%; z-index: -1; width: 300px; height: 260px; margin: -130px 0 0 -150px; background: radial-gradient(closest-side, rgb(255 236 170 / .32), rgb(255 236 170 / .1) 52%, transparent); opacity: 0; transform: scale(.5); transition: opacity .35s, transform .35s; }
-.phase { position: relative; width: 42px; height: 42px; overflow: hidden; border-radius: 50%; background: #1a1f26; transform: rotate(-32deg); }
-.phase > * { position: absolute; inset: -1px; }
-.phase .half { right: 50%; background: #7d8388; }
-.phase .half::after { content: ""; position: absolute; inset: 0; background: #fff3c9; opacity: 0; transition: opacity .3s .3s; }
-.phase .dark, .phase .lit { border-radius: 50%; }
-.phase .dark { background: #1a1f26; transform: scaleX(.42); transition: transform .24s .34s cubic-bezier(.25, .5, .5, 1); }
-.phase .lit { background: #fff3c9; transform: scaleX(0); transition: transform .36s cubic-bezier(.5, 0, .75, .5); }
-.phase svg { inset: 0; width: 42px; height: 42px; fill: #dcc98d; opacity: 0; transition: opacity .2s; }
-.night.on .moon::before { opacity: 1; transform: none; transition: opacity 1.1s .7s, transform 1.2s .7s cubic-bezier(.2, .7, .3, 1); }
-.night.on .half::after { opacity: 1; transition: opacity .55s; }
-.night.on .dark { transform: scaleX(0); transition: transform .55s cubic-bezier(.5, 0, .75, .5); }
-.night.on .lit { transform: scaleX(1); transition: transform 1.3s .55s cubic-bezier(.3, .6, .5, 1); }
-.night.on .phase svg { opacity: 1; transition: opacity .7s 1.05s; }
+.moon::before { content: ""; position: absolute; left: 50%; top: 50%; z-index: -1; width: 300px; height: 260px; margin: -130px 0 0 -150px; background: radial-gradient(closest-side, rgb(255 236 170 / .32), rgb(255 236 170 / .1) 52%, transparent); opacity: 0; transition: opacity .45s; }
+.night.on .moon::before { opacity: 1; }
+.phase { position: relative; width: 41px; height: 41px; overflow: hidden; border-radius: 50%; }
+.phase > * { position: absolute; inset: 0; }
+.phase .moon-gap { inset: -125px; background: radial-gradient(circle, transparent 17.200px, rgb(255 255 255 / .34) 17.800px); transform: translate(21px, -10.400px) scale(1); transition: transform .4s .15s cubic-bezier(.3, 0, .2, 1); }
+.phase .moon-lit { background: #fff3c9; opacity: 0; transition: opacity .25s; }
+.phase svg { width: 41px; height: 41px; fill: #dcc98d; opacity: 0; transition: opacity .15s; }
+.night:is(.rising, .on) .moon-gap { transform: translate(27.500px, -1.500px) scale(.34); transition: none; }
+.night.rising .moon-gap { animation: wax .6s linear; }
+.night:is(.rising, .on) .moon-lit { opacity: 1; transition: opacity .34s .66s; }
+.night:is(.rising, .on) .phase svg { opacity: 1; transition: opacity .28s .98s; }
+@keyframes wax {
+  0% { transform: translate(21px, -10.400px) scale(1); animation-timing-function: cubic-bezier(.4, 0, .6, .68); }
+  50% { transform: translate(17px, -2.300px) scale(.57); animation-timing-function: cubic-bezier(.3, .6, .6, 1); }
+  100% { transform: translate(27.500px, -1.500px) scale(.34); }
+}
 .night-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 14px 14px 18px; }
 .night-foot p { min-width: 0; font-weight: 600; line-height: 1.35; text-wrap: pretty; }
 .night-foot .btn { flex: none; min-height: 42px; padding: 0 16px; border-radius: 13px; background: rgb(255 255 255 / .16); color: var(--ink); }
