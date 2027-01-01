@@ -4,7 +4,7 @@
   // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
   // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
   // když na sobě ty tři soubory závisí.
-  window.VERZE = '3';
+  window.VERZE = '4';
   try {
     if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
       sessionStorage.setItem('znovu', 'ano');
@@ -653,6 +653,23 @@
     return h('div', { class: 'days', 'data-part': 'days', style: `--weeks:${Math.ceil((offset + count) / 7)}` }, cells);
   }
 
+  // Útrata je schovaná, dokud si ji člověk neodkryje. Platí to pro celý přehled, jinak by se dala dopočítat z roku.
+  // Po odchodu z přehledu nebo z appky se zase schová.
+  let sums = false;
+  const eyeSays = () => (sums ? 'Skrýt útratu' : 'Ukázat útratu');
+  const barSays = bar => bar.dataset.say + (sums ? bar.dataset.spent : '');
+  function showSums(on) {
+    if (on === sums) return;
+    sums = on;
+    $('board').classList.toggle('sums', on);
+    $('board').querySelectorAll('.eye').forEach(eye => eye.setAttribute('aria-label', eyeSays()));
+    $('board').querySelectorAll('.bars button').forEach(bar => bar.setAttribute('aria-label', barSays(bar)));
+  }
+  const veiled = (tag, cover, text) => h(tag, { class: 'veil' }, h('i', { class: 'cover', 'aria-hidden': 'true' }, cover), h('b', { class: 'sum' }, text));
+  const eye = () => h('button', { type: 'button', class: 'eye', 'aria-label': eyeSays(), onclick: () => showSums(!sums) });
+  const eyeSign = () => svg('<svg class="eye-sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/><path class="cut" d="M4.500 4.500l15 15"/></svg>');
+  addEventListener('visibilitychange', () => { if (document.hidden) showSums(false); });
+
   // List přehledu: souhrn měsíce, rok a police
   function statsOf(month) {
     const list = inMonth(month), ranking = rankingOf(list);
@@ -690,10 +707,9 @@
     const hasHistory = entries[0].date < monthKey(month.y, month.m) + '-01';
     const diff = list.length - inMonth(prevMonth).length;
 
+    const average = () => [`průměrně ${money(round2(total / priced.length))} za kus`, noPrice ? `${noPrice}×\u00a0cena\u00a0chybí` : null].filter(Boolean).join(', ');
     const rows = [
-      ['Utraceno', priced.length ? money(total) : 'bez cen', priced.length
-        ? [`průměrně ${money(round2(total / priced.length))} za kus`, noPrice ? `${noPrice}× cena chybí` : null].filter(Boolean).join(', ')
-        : 'u žádného není cena'],
+      !priced.length && ['Utraceno', 'bez cen', 'u žádného není cena'],
       [Words.say('Dny s\u00a0{monsterem}', kindOf(list)), `${days} z ${daysTotal}`, null],
       hasHistory && [`Oproti ${MONTHS_IN[prevMonth.m]}`,
         diff === 0 ? 'stejně' : `${diff > 0 ? '+' : '−'}${Math.abs(diff)}`, isNow ? 'měsíc ještě neskončil' : null],
@@ -701,7 +717,10 @@
 
     return [
       hero,
-      h('dl', { class: 'facts' }, rows.map(([label, value, note]) => h('div', {}, h('dt', {}, label), h('dd', {}, h('span', {}, value), note && h('small', {}, note))))),
+      h('dl', { class: 'facts' },
+        priced.length > 0 && h('div', { class: 'spent' }, h('dt', {}, 'Utraceno', eyeSign()),
+          h('dd', {}, veiled('span', [0, 1, 2, 3].map(i => h('i', { style: `--i:${i}` })), money(total)), veiled('small', 'Klepni a\u00a0ukáže se', average())), eye()),
+        rows.map(([label, value, note]) => h('div', {}, h('dt', {}, label), h('dd', {}, h('span', {}, value), note && h('small', {}, note))))),
       duelOf(isNow, list, ranking),
     ].filter(Boolean);
   }
@@ -766,19 +785,24 @@
     return [
       h('div', { class: 'year-head' },
         h('h2', {}, `Rok ${y}`),
-        h('p', {}, `${n} ${drinks(all)}${spent ? `, ${money(spent)}` : ''}`),
+        h('p', {}, `${n} ${drinks(all)}`, spent > 0 && h('span', { class: 'also' }, `, ${money(spent)}`)),
         both && h('p', { class: 'legend' }, h('span', {}, h('i'), `Monster ${n - bulls}×`), h('span', {}, h('i', { class: 'bull' }), `Red\u00a0Bull ${bulls}×`))),
-      h('div', { class: 'bars' + (step < 4 ? ' solid' : '') + (both ? ' both' : ''), style: `--step:${step.toFixed(2)}px` }, months.map(x => h('button', {
-        type: 'button',
-        class: x.m === month.m ? 'on' : null,
-        'aria-pressed': String(x.m === month.m),
-        'aria-label': `${capital(x.name)}: ${x.n} ${drinks(x.list)}${x.bulls && x.bulls < x.n ? ` (Monster ${x.n - x.bulls}×, Red Bull ${x.bulls}×)` : ''}${x.spent ? `, ${money(x.spent)}` : ''}`,
-        onclick: () => { go({ y, m: x.m }, { softly: onPhone.matches }); $('year').querySelectorAll('.bars button')[x.m].focus({ preventScroll: true }); },
-      },
-        h('span', { class: 'plot' }, x.n > 0 && [h('span', { class: 'val' }, String(x.n)), x.bulls > 0 && h('span', { class: 'bar bull', style: `--n:${x.bulls}` }), x.n > x.bulls && h('span', { class: 'bar', style: `--n:${x.n - x.bulls}` })]),
-        h('span', { class: 'lab' }, MONTHS_SHORT[x.m]),
-        x.n > 0 && h('span', { class: 'tip' }, h('b', {}, `${x.n} ${drinks(x.list)}`), h('span', {}, x.spent ? money(x.spent) : 'bez ceny')),
-      ))),
+      h('div', { class: 'bars' + (step < 4 ? ' solid' : '') + (both ? ' both' : ''), style: `--step:${step.toFixed(2)}px` }, months.map(x => {
+        const say = `${capital(x.name)}: ${x.n} ${drinks(x.list)}${x.bulls && x.bulls < x.n ? ` (Monster ${x.n - x.bulls}×, Red Bull ${x.bulls}×)` : ''}`, cost = x.spent ? `, ${money(x.spent)}` : '';
+        return h('button', {
+          type: 'button',
+          class: x.m === month.m ? 'on' : null,
+          'aria-pressed': String(x.m === month.m),
+          'aria-label': say + (sums ? cost : ''),
+          'data-say': say,
+          'data-spent': cost,
+          onclick: () => { go({ y, m: x.m }, { softly: onPhone.matches }); $('year').querySelectorAll('.bars button')[x.m].focus({ preventScroll: true }); },
+        },
+          h('span', { class: 'plot' }, x.n > 0 && [h('span', { class: 'val' }, String(x.n)), x.bulls > 0 && h('span', { class: 'bar bull', style: `--n:${x.bulls}` }), x.n > x.bulls && h('span', { class: 'bar', style: `--n:${x.n - x.bulls}` })]),
+          h('span', { class: 'lab' }, MONTHS_SHORT[x.m]),
+          x.n > 0 && h('span', { class: 'tip' }, h('b', {}, `${x.n} ${drinks(x.list)}`), h('span', { class: x.spent ? 'also' : null }, x.spent ? money(x.spent) : 'bez ceny')),
+        );
+      })),
     ];
   }
 
@@ -1004,7 +1028,7 @@
   // to, kam bublinka zrovna sahá. Hýbe se jen s transform a opacity.
   const dock = $('tab-home').parentElement;
   const lens = h('i', { class: 'dock-lens', id: 'dock-lens' }, PAGES.map(p => $(`tab-${p}`).firstElementChild.cloneNode(true)));
-  const lights = [0, 1].map(() => h('i', { class: 'dock-lit' }, h('i', { class: 'dock-edge' })));
+  const lights = [0, 1].map(() => h('i', { class: 'dock-lit' }));
   const pillEnd = h('i', { class: 'dock-end', id: 'dock-end' }, lights[0], lens), shade = h('i', { class: 'dock-shade', 'aria-hidden': 'true' });
   const pill = h('i', { class: 'dock-pill', id: 'dock-pill', 'aria-hidden': 'true' }, pillEnd, lights[1]);
   dock.append(shade, pill);
@@ -1177,6 +1201,7 @@
     if (!PAGES.includes(page)) page = 'home';
     const was = pageNow();
     pourPill(PAGES.indexOf(page));
+    if (was !== page) showSums(false);
     document.body.dataset.page = page;
     $('board').hidden = page === 'progress' || page === 'settings';
     $('progress').hidden = page !== 'progress';
@@ -1812,7 +1837,7 @@
     $('redbull').checked = on;
     $('redbull-can').classList.toggle('off', !on);
     $('redbull-note').textContent = bullNote(on, count);
-    if (!$('redbull-can').firstChild) $('redbull-can').append(can(flavor('redbull-original')));
+    if (!$('redbull-can').firstChild) $('redbull-can').append(...[1, 2].map(() => can(flavor('redbull-original'))));
     renderInstall();
   }
 
