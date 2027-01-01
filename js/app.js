@@ -4,7 +4,7 @@
   // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
   // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
   // když na sobě ty tři soubory závisí.
-  window.VERZE = '6';
+  window.VERZE = '7';
   try {
     if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
       sessionStorage.setItem('znovu', 'ano');
@@ -930,16 +930,18 @@
   function openTaste(id) {
     const f = flavor(id), have = prog.byFlavor.get(id);
     const prices = entries.filter(e => e.flavorId === id && e.price !== null).map(e => e.price);
+    const caffeine = !f.custom && !f.missing && `${f.mg}\u00a0mg`;
     const rows = have ? [
       f.from && ['Odkud', f.from],
       f.taste && ['Příchuť', f.taste],
+      caffeine && ['Kofein', caffeine],
       ['Vypito celkem', `${have.n}×`],
       ['Poprvé', fmtDayYear.format(dateOf(have.first))],
       have.n > 1 && ['Naposledy', fmtDayYear.format(dateOf(have.last))],
       prices.length && ['Průměrná cena', money(round2(prices.reduce((a, b) => a + b, 0) / prices.length))],
     ].filter(Boolean) : [];
     showInfo(f.name, [h('div', { class: 'info-can' + (have ? '' : ' missing'), style: `--tone:${f.tone}` }, can(f)),
-      have ? h('dl', {}, rows.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))) : h('div', {}, f.taste && h('p', {}, h('b', {}, capital(f.taste))), h('p', {}, `Tuhle ve sbírce ještě nemáš. Za první ochutnání je ${plus(Progress.XP.taste)}.`))], f.missing ? null : id);
+      have ? h('dl', {}, rows.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))) : h('div', {}, f.taste && h('p', {}, h('b', {}, capital(f.taste))), caffeine && h('p', {}, `Kofein: ${caffeine}`), h('p', {}, `Tuhle ve sbírce ještě nemáš. Za první ochutnání je ${plus(Progress.XP.taste)}.`))], f.missing ? null : id);
   }
   function openBadge(b) {
     showInfo(b.name, [lid(b), h('div', {}, h('p', {}, b.text), b.done ? h('p', { class: 'ok' }, `${b.secret ? 'Tajné víčko' : 'Hotovo'}, ${plus(b.xp)}`) : [segments(b.goal > 14 ? Math.floor(b.have / b.goal * 10) : b.have, b.goal > 14 ? 10 : b.goal), h('p', {}, `${wanted(b)}, odměna ${plus(b.xp)}`)])]);
@@ -1252,7 +1254,7 @@
   };
 
   const wrapped = Wrapped({
-    h, can, flavor, money, drinks, kindOf, isBull, plural, round2, dateOf, isCalm, swipe, MONTHS,
+    h, can, flavor, money, drinks, kindOf, isBull, plural, round2, dateOf, isCalm, swipe, svg, MONTHS, MONTHS_SHORT,
     dialog: $('wrapped-dialog'), open: () => showDialog('wrapped-dialog'),
   });
   function playWrapped(year) {
@@ -1515,7 +1517,8 @@
     fizz.tint(f ? f.tone : '#a5dc1e');
     // na mobilu je panel s bublinkami do první volby schovaný, takže ještě nezná svou velikost
     if (first && $('add-dialog').open) { fizz.stop(); fizz.start(); }
-    $('picked').replaceChildren(f ? f.name : 'Vyber plechovku z lednice', ...(f?.taste ? [' ', h('small', {}, f.taste)] : []));
+    const about = f ? [f.taste, !f.custom && !f.missing && `${f.mg}\u00a0mg kofeinu`].filter(Boolean).join(', ') : '';
+    $('picked').replaceChildren(f ? f.name : 'Vyber plechovku z lednice', ...(about ? [' ', h('small', {}, about)] : []));
     renderGain();
     $('add-save').disabled = !f;
     $('add-save').textContent = f ? (draft.id ? 'Uložit změny' : 'Zapsat') : 'Zapsat';

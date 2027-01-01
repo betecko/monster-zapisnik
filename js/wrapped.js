@@ -1,17 +1,18 @@
 // Wrapped: celý rok jako série obrazovek na celou plochu.
 // Všechno se počítá ze zápisků, takže se s každou změnou samo přepočítá.
 const Wrapped = tools => {
-  const { h, can, flavor, money, drinks, kindOf, isBull, plural, round2, dateOf, isCalm, swipe, MONTHS, dialog, open } = tools;
+  const { h, can, flavor, money, drinks, kindOf, isBull, plural, round2, dateOf, isCalm, swipe, svg, MONTHS, MONTHS_SHORT, dialog, open } = tools;
 
   const WEEKDAYS = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'];
   const WEEKDAYS_ON = ['v\u00a0pondělí', 'v\u00a0úterý', 've\u00a0středu', 've\u00a0čtvrtek', 'v\u00a0pátek', 'v\u00a0sobotu', 'v\u00a0neděli'];
-  const GREEN = '#a5dc1e', NIGHT = '#0a0d0e', PAPER = '#eef2ee', DARK = '#0b0f0c';
+  const GREEN = '#a5dc1e', NIGHT = '#0a0d0e', MONITOR = '#06130c', TRACE = '#b9ee35', PAPER = '#eef2ee', DARK = '#0b0f0c';
 
   const fmtDay = new Intl.DateTimeFormat('cs', { day: 'numeric', month: 'long' });
   const fmtNum = new Intl.NumberFormat('cs', { maximumFractionDigits: 1 });
   const fmtList = new Intl.ListFormat('cs');
   const capital = s => s.charAt(0).toLocaleUpperCase('cs') + s.slice(1);
   const days = n => `${n} ${plural(n, 'den', 'dny', 'dní')}`;
+  const mg = n => `${fmtNum.format(n)}\u00a0mg`;
 
   // ---------- Výpočty ----------
 
@@ -48,6 +49,8 @@ const Wrapped = tools => {
     }
 
     const priced = list.filter(e => e.price !== null);
+    const mgByMonth = Array(12).fill(0);
+    list.forEach(e => { mgByMonth[Number(e.date.slice(5, 7)) - 1] += flavor(e.flavorId).mg; });
     return {
       year, list, n: list.length, kind: kindOf(list), bulls: list.filter(isBull).length, byMonth, byWeekday, byDay, ranking, streak, pause,
       before: all.filter(e => e.date.startsWith(`${year - 1}-`)).length,
@@ -55,6 +58,8 @@ const Wrapped = tools => {
       priced: priced.length,
       spent: round2(priced.reduce((s, e) => s + e.price, 0)),
       prices: priced.map(e => e.price),
+      mgByMonth, mg: mgByMonth.reduce((a, b) => a + b, 0),
+      guessed: list.some(e => { const f = flavor(e.flavorId); return f.custom || f.missing; }),
     };
   }
 
@@ -268,6 +273,46 @@ const Wrapped = tools => {
     };
   };
 
+  // Kofein jako srdeční monitor: každý měsíc je jeden tep, čím víc kofeinu, tím vyšší. Měsíc bez plechovky je rovná čára.
+  const BEAT = 100, TALL = 300, REST = 232;
+  function heartbeat(levels) {
+    const point = (x, y) => `${x.toFixed(1)} ${(REST - y).toFixed(1)}`;
+    return levels.map((v, i) => {
+      const at = (x, y) => point(i * BEAT + x, y), bump = (from, to, y) => `L${at(from, 0)}Q${at((from + to) / 2, y * 2)} ${at(to, 0)}`;
+      return v ? `${bump(14, 30, 7 + 8 * v)}L${at(37, 0)}L${at(42, -9)}L${at(50, 34 + 176 * v)}L${at(58, -16 - 32 * v)}L${at(64, 0)}${bump(70, 90, 10 + 16 * v)}L${at(BEAT, 0)}` : `L${at(BEAT, 0)}`;
+    }).reduce((a, b) => a + b, `M${point(0, 0)}`);
+  }
+
+  const caffeine = s => () => {
+    const most = Math.max(...s.mgByMonth), best = s.mgByMonth.indexOf(most), total = mg(s.mg);
+    // espresso má 80 mg a dospělému nevadí 400 mg denně (EFSA), dvacetikoruna váží 8,43 g (ČNB)
+    const cups = Math.round(s.mg / 80), limit = Math.round(s.mg / 400), coins = Math.round(s.mg / 8430);
+    const like = `To je jako ${cups === 1 ? 'jedno' : fmtNum.format(cups)} ${plural(cups, 'espresso', 'espressa', 'espress')}.`;
+    const facts = [
+      limit > 1 && `Při bezpečném maximu 400\u00a0mg denně by to dospělému stačilo na ${days(limit)}.`,
+      s.guessed ? 'Vlastní příchutě se počítají jako běžná plechovka.'
+        : coins > 0 && `Čistého prášku by bylo ${fmtNum.format(s.mg / 1000)}\u00a0g, asi jako ${coins === 1 ? 'jedna' : coins} ${plural(coins, 'dvacetikoruna', 'dvacetikoruny', 'dvacetikorun')}.`,
+    ].filter(Boolean);
+    const path = heartbeat(s.mgByMonth.map(x => x / most));
+    return {
+      bg: MONITOR, name: 'caffeine', say: `Kofein za rok ${s.year}: ${total}. ${[like, ...facts, `Nejvíc ${MONTHS[best]}, ${mg(most)}.`, Quips.caffeine(s)].join(' ')}`,
+      el: [
+        h('div', { class: 'words', style: `--len:${total.length}` },
+          h('p', { class: 'lead', 'data-m': 'title' }, `Kofein za rok ${s.year}`), h('h2', { 'data-m': 'big' }, total),
+          h('p', { class: 'like', 'data-m': 'note' }, like), facts.map(f => h('p', { 'data-m': 'note' }, f)), joke(Quips.caffeine(s))),
+        h('div', { class: 'ecg', 'aria-hidden': 'true' },
+          h('div', { class: 'ecg-screen' },
+            // okénko jede doprava a čára v něm proti němu, takže stojí na místě a postupně se kreslí
+            h('div', { class: 'ecg-view' },
+              h('div', { class: 'ecg-ink' }, svg(`<svg viewBox="0 0 ${BEAT * 12} ${TALL}" preserveAspectRatio="none"><path class="glow" d="${path}"/><path d="${path}"/></svg>`)),
+              h('i', { class: 'ecg-head' })),
+            h('i', { class: 'ecg-sweep' }),
+            h('b', { class: 'ecg-top', style: `--m:${best}` }, mg(most))),
+          h('div', { class: 'ecg-months' }, MONTHS_SHORT.map((name, m) => h('span', { class: m === best ? 'best' : null }, name)))),
+      ],
+    };
+  };
+
   const summary = (s, options) => () => {
     const top = flavor(s.ranking[0].id);
     const best = indexesOfMax(s.byMonth)[0];
@@ -275,6 +320,7 @@ const Wrapped = tools => {
       ['Diagnóza', Quips.verdict(s)],
       ['Nejsilnější měsíc', capital(MONTHS[best])],
       s.priced > 0 && ['Utraceno', money(s.spent)],
+      ['Kofein', mg(s.mg)],
       s.streak.n > 1 && ['Nejdelší řada', days(s.streak.n)],
       s.kind === 'mix' ? ['Monster proti Red\u00a0Bullu', `${s.n - s.bulls} : ${s.bulls}`] : ['Různých příchutí', String(s.ranking.length)],
     ].filter(Boolean);
@@ -341,11 +387,38 @@ const Wrapped = tools => {
     }
     const columns = slide => all(slide, '.week i').map(el => ({ el, ink: getComputedStyle(el).backgroundColor, alpha: Number(getComputedStyle(el).opacity) }));
     const daysOf = (slide, m) => cells(slide).map(c => ({ box: c.box(m), ink: tone(c.e.flavorId) }));
-    // plakát vyroste z místa, kde byl papír
+    // klidová čára monitoru
+    const flat = (slide, m) => { const box = m.rect(one(slide, '.ecg-screen')); return { ...box, y: box.y + box.h * (REST / TALL - .5), h: 3 }; };
+    // kopie, která se cestou objeví a zase ztratí
+    function flash(m, color, from, to, [t0, t1], [in0, in1], [out0, out1]) {
+      const core = m.tile(color), shell = h('div', {}, core);
+      core.style.height = '100%';
+      core.style.borderRadius = 'inherit';
+      m.fade(core, 1, 0, out0, out1);
+      m.fade(m.fly(shell, from, to, { t0, t1, into: m.low }), 0, 1, in0, in1);
+      return shell;
+    }
+    // kousky minulé obrazovky spadnou do klidové čáry a z ní se zleva doprava rozeběhnou tepy
+    function revive(from, b, m) {
+      const line = flat(b, m), STEADY = [0, 0, 1, 1];
+      from.forEach(({ el, box, ink, alpha = 1 }, i) => {
+        const strip = m.part(line, i, from.length), start = box || m.rect(el), t0 = .02 * i, t1 = .5 + .01 * i;
+        strip.w += 2;
+        flash(m, TRACE, start, strip, [t0, t1], [.08, .4], [.6, .9]);
+        m.fade(m.fly(m.tile(ink), start, strip, { t0, t1, into: m.low }), alpha, 0, .1, .42);
+      });
+      m.track(one(b, '.ecg-view'), { transform: 'translateX(-100%)' }, { transform: 'none' }, .44, .98, STEADY);
+      m.track(one(b, '.ecg-ink'), { transform: 'translateX(100%)' }, { transform: 'none' }, .44, .98, STEADY);
+      m.fade(one(b, '.ecg-head'), 1, 0, .9, 1);
+      m.fade(one(b, '.ecg-months'), 0, 1, .5, .8);
+      m.fade(one(b, '.ecg-top'), 0, 1, .84, 1);
+      m.fade(b.back, 0, 1, 0, .6);
+    }
+    // plakát se rozevře z čáry
     function poster(slide, m, from) {
       const el = one(slide, '.poster'), to = m.rect(el);
-      if (from) m.track(el, { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) rotate(${from.r}deg) scale(${from.w / to.w}, ${from.h / to.h})` }, { transform: 'none' }, 0, .74);
-      m.fade(el, 0, 1, from ? .16 : .42, from ? .5 : .74);
+      m.track(el, { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) rotate(${from.r}deg) scale(${from.w / to.w}, ${from.h / to.h})` }, { transform: 'none' }, 0, .74);
+      m.fade(el, 0, 1, .16, .5);
       m.fade(one(slide, '.finish'), 0, 1, .68, 1);
     }
 
@@ -470,27 +543,28 @@ const Wrapped = tools => {
         m.fade(one(b, '.paper'), 0, 1, .62, .94);
       },
 
-      // a z papíru plakát
-      'receipt>summary'(a, b, m) {
-        const paper = m.tilted(one(a, '.paper')), sheet = m.fly(m.tile('#fdfdf8'), paper, m.rect(one(b, '.poster')), { t1: .74, into: m.low });
-        sheet.style.borderRadius = getComputedStyle(one(b, '.poster')).borderRadius;
-        m.fade(sheet, 1, 0, .3, .52);
-        m.fade(b.back, 0, 1, 0, .6);
-        m.fade(one(a, '.paper'), 1, 0, 0, .3);
-        poster(b, m, paper);
+      // papír, sloupce nebo dny spadnou do klidové čáry monitoru
+      'receipt>caffeine'(a, b, m) {
+        revive([{ box: m.tilted(one(a, '.paper')), ink: '#fdfdf8' }], b, m);
+        m.fade(one(a, '.paper'), 1, 0, 0, .12);
       },
-      'rhythm>summary'(a, b, m) {
-        unfold(columns(a), m, one(b, '.poster'), '#12181a');
-        m.fade(b.back, 0, 1, 0, .6);
+      'rhythm>caffeine'(a, b, m) {
+        revive(columns(a), b, m);
         [one(a, '.week'), ...all(a, 'dl')].forEach(el => m.fade(el, 1, 0, 0, .22));
         all(a, '.week i').forEach(m.hide);
-        poster(b, m);
       },
-      'calendar>summary'(a, b, m) {
-        unfold(daysOf(a, m), m, one(b, '.poster'), '#12181a');
-        m.fade(b.back, 0, 1, 0, .6);
+      'calendar>caffeine'(a, b, m) {
+        revive(daysOf(a, m), b, m);
         m.fade(one(a, '.grid'), 1, 0, 0, .3);
-        poster(b, m);
+      },
+
+      // tep se uklidní do rovné čáry a ta se rozevře do plakátu
+      'caffeine>summary'(a, b, m) {
+        const line = flat(a, m);
+        flash(m, TRACE, line, m.rect(one(b, '.poster')), [0, .74], [0, .14], [.24, .5]).style.borderRadius = '22px';
+        [one(a, '.ecg-view'), one(a, '.ecg-top'), one(a, '.ecg-months')].forEach(el => m.fade(el, 1, 0, 0, .24));
+        m.fade(b.back, 0, 1, 0, .6);
+        poster(b, m, line);
       },
     };
   };
@@ -628,7 +702,7 @@ const Wrapped = tools => {
       }
       if (!next.seen && !next.box.classList.contains('done')) {
         next.box.classList.add('live');
-        next.busy = performance.now() + Math.max(0, ...next.box.getAnimations({ subtree: true }).map(x => x.effect.getComputedTiming().endTime));
+        next.busy = performance.now() + Math.max(0, ...next.box.getAnimations({ subtree: true }).map(x => x.effect.getComputedTiming().endTime).filter(Number.isFinite));
       }
       const stop = [next.leave, next.enter?.()];
       next.leave = () => stop.forEach(x => x?.());
@@ -729,6 +803,7 @@ const Wrapped = tools => {
       calendar(s),
       s.n > 2 && rhythm(s, tones[1] || GREEN),
       s.priced > 0 && receipt(s, tones[2] || '#cfe6f2'),
+      caffeine(s),
       summary(s, options),
     ].filter(Boolean);
     progress.replaceChildren(...deck.map((_, i) => h('button', { type: 'button', 'aria-label': `Obrazovka ${i + 1} z ${deck.length}`, onclick: () => show(i) })));

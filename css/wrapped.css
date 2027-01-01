@@ -119,11 +119,11 @@ html:has(.wrapped[open]) .page { visibility: hidden; }
 .slide.now :is(button, .back) { pointer-events: auto; }
 @media (hover: hover) { .slide.now { pointer-events: auto; } }
 /* co se při proměně hýbe samo, má předem svou vrstvu */
-.slide :is([data-m], .quip, .parade, .wall, .big, .steps, .versus, .grid, .week, dl, .paper, .poster, .finish) { will-change: transform, opacity; }
+.slide :is([data-m], .quip, .parade, .wall, .big, .steps, .versus, .grid, .week, dl, .paper, [class^="ecg-"]:not(.ecg-screen), .poster, .finish) { will-change: transform, opacity; }
 /* Obrázky se rozehrají jen tam, kam se obrazovka nedostala proměnou. Samolepka se proměňuje vždycky. */
 .slide.said .quip { animation: none; }
-.slide:not(.live) :is(.quip, .parade img, .wall img, .big img, .steps img, .step, .row, .week i, .slip) { animation: none; }
-.slide:not(.live, .done) :is(.parade img, .wall img, .big img, .steps img, .step, .row, .week i, .slip, .rolls) { visibility: hidden; }
+.slide:not(.live) :is(.quip, .parade img, .wall img, .big img, .steps img, .step, .row, .week i, .slip, .ecg-view, .ecg-ink, .ecg-head, .ecg-top) { animation: none; }
+.slide:not(.live, .done) :is(.parade img, .wall img, .big img, .steps img, .step, .row, .week i, .slip, .ecg-view, .ecg-top, .rolls) { visibility: hidden; }
 .slide h2 { font-family: var(--tight); font-weight: 700; font-stretch: 75%; line-height: .9; letter-spacing: -.01em; }
 .slide p { font-size: clamp(17px, 1.7cqw, 24px); line-height: 1.4; }
 .slide .words { position: relative; z-index: 1; }
@@ -236,7 +236,36 @@ html:has(.wrapped[open]) .page { visibility: hidden; }
 .slip .sum { display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; }
 .slip .bye { margin-top: 14px; }
 
-/* 8. souhrn */
+/* 8. kofein: srdeční monitor přes celou šířku, co měsíc, to tep */
+.s-caffeine { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.b-caffeine { background: radial-gradient(90cqw 46cqh at 50% 84%, rgb(130 220 50 / .2), transparent), var(--bg); }
+/* čtverečkovaný papír; nahoře se ztratí, ať tam barva sedí s proužkem kolem hodin */
+.b-caffeine::after { --line: rgb(185 238 53 / .1); content: ""; position: absolute; inset: 0; background: linear-gradient(var(--line) 1px, transparent 1px) 0 100% / 100% calc(100cqw / 24), linear-gradient(90deg, var(--line) 1px, transparent 1px) -1px 0 / calc(100cqw / 24) 100%; -webkit-mask: linear-gradient(transparent 34%, #000 74%); mask: linear-gradient(transparent 34%, #000 74%); }
+.s-caffeine h2 { font-size: min(calc(46cqw / (var(--len) * .42)), 30cqh); white-space: nowrap; }
+.s-caffeine .words h2 + .like { margin-top: 20px; }
+.s-caffeine .like { font-family: var(--display); font-size: clamp(24px, 2.6cqw, 38px); font-weight: 600; line-height: 1.15; }
+.s-caffeine .like + p { margin-top: 8px; }
+.ecg { align-self: end; display: grid; grid-template-rows: minmax(0, 1fr) auto; width: 100cqw; height: min(100%, 460px); margin: 0 calc(50% - 50cqw); padding-top: 30px; }
+.ecg-screen { position: relative; min-height: 0; clip-path: inset(-40px 0 0); }
+.ecg-view { position: absolute; inset: 0; overflow: hidden; animation: ecg-view 1.7s linear .5s backwards; }
+.ecg-ink { position: absolute; inset: 0; animation: ecg-ink 1.7s linear .5s backwards; }
+@keyframes ecg-view { from { transform: translateX(-100%); } }
+@keyframes ecg-ink { from { transform: translateX(100%); } }
+.ecg-ink svg { display: block; width: 100%; height: 100%; }
+.ecg-ink path { fill: none; stroke: #b9ee35; stroke-width: 2.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ecg-ink .glow { stroke-width: 11; stroke-opacity: .17; }
+/* světlo na špičce pera, po dokreslení zhasne */
+.ecg-head { position: absolute; inset: 0 0 0 auto; width: 34px; border-right: 2px solid #eaffb0; background: linear-gradient(90deg, transparent, rgb(185 238 53 / .28)); opacity: 0; animation: ecg-head 1.7s linear .5s backwards; }
+@keyframes ecg-head { 0%, 90% { opacity: 1; } }
+/* jako na opravdovém monitoru: přes čáru pořád dokola přejíždí stín */
+.ecg-sweep { position: absolute; inset: 0 auto 0 0; width: 26%; background: linear-gradient(90deg, transparent, rgb(6 19 12 / .8) 84%, transparent); opacity: 0; transform: translateX(-100%); transition: opacity .3s; animation: ecg-sweep 4.6s linear 3s infinite paused; }
+.slide.now .ecg-sweep { opacity: 1; animation-play-state: running; }
+@keyframes ecg-sweep { from { transform: translateX(-100%); } to { transform: translateX(385%); } }
+.ecg-top { position: absolute; bottom: 100%; left: clamp(46px, calc((var(--m) + .5) / 12 * 100%), calc(100% - 46px)); translate: -50% 12px; color: #eaffb0; font-family: var(--display); font-size: 17px; line-height: 1; white-space: nowrap; animation: dim .3s ease-out 2s backwards; }
+.ecg-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); color: #93a89a; font-size: clamp(12.5px, 1.2cqw, 16px); line-height: 1.5; text-align: center; }
+.ecg-months .best { color: #eaffb0; font-weight: 700; }
+
+/* 9. souhrn */
 .s-summary { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); padding-bottom: 24px; }
 /* nahoře se rozplyne do proužku kolem hodin, když stránka pod něj nesahá (--blend ve style.css) */
 .b-summary { background: linear-gradient(var(--bg), transparent) 0 0 / 100% min(var(--blend, 0px), 90px) no-repeat, radial-gradient(80cqw 90cqh at 50% 40%, color-mix(in oklab, var(--tone) 55%, transparent), transparent), var(--bg); }
@@ -306,6 +335,8 @@ html:has(.wrapped[open]) .page { visibility: hidden; }
   .slip { padding: 22px 18px 32px; font-size: 14px; }
   .slip li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+  .s-caffeine h2 { font-size: min(calc(88cqw / (var(--len) * .42)), 15cqh); }
+
   .s-summary { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); padding-bottom: 88px; }
   .poster { grid-template: max(34%, 168px) minmax(0, 1fr) / minmax(0, 1fr); height: min(680px, 100%); }
   .poster .face { padding: 18px 20px; }
@@ -315,7 +346,7 @@ html:has(.wrapped[open]) .page { visibility: hidden; }
   .poster .back { justify-content: flex-start; gap: 12px; padding: 14px 20px; overflow-y: auto; }
   .poster li { padding: 4px 0; font-size: 18px; }
   .poster li::before { height: 21px; }
-  .poster dl div { padding: 5px 0; font-size: 15px; }
+  .poster dl div { padding: 4px 0; font-size: 15px; }
   .finish { min-height: 0; justify-content: flex-start; padding: 0; }
   .finish > div { justify-content: flex-start; }
 }
@@ -329,6 +360,12 @@ html:has(.wrapped[open]) .page { visibility: hidden; }
   @container (max-aspect-ratio: 1/1) {
     .slide, .s-summary { padding-bottom: calc(28px + var(--safe-b)); }
   }
+}
+
+/* souhrn má nejvíc řádků, na telefonu s lištami prohlížeče se musí přitisknout */
+@container (max-aspect-ratio: 1/1) and (max-height: 800px) {
+  .poster li { padding: 3px 0; }
+  .poster dl div { padding: 2.5px 0; }
 }
 
 /* nízké telefony */
@@ -351,8 +388,8 @@ html:has(.wrapped[open]) .page { visibility: hidden; }
   .slip .bye { margin-top: 8px; }
   .s-rhythm dl { gap: 6px 22px; }
   .poster .back { gap: 8px; padding: 10px 20px; }
-  .poster li { padding: 2px 0; font-size: 16.5px; }
-  .poster dl div { padding: 3px 0; font-size: 14.5px; }
+  .poster li { padding: 1px 0; font-size: 16.5px; }
+  .poster dl div { padding: 2px 0; font-size: 14.5px; }
   .finish { gap: 8px; }
   .finish p { font-size: 14.5px; }
   .finish .btn { min-height: 44px; padding: 0 13px; font-size: 15px; }
@@ -411,6 +448,12 @@ html:has(.wrapped[open]) .page { visibility: hidden; }
     .slip li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .slip .sum { font-size: 16px; }
     .slip .bye { margin-top: 4px; }
+
+    .s-caffeine { grid-template: minmax(0, 1fr) / minmax(0, 42cqw) minmax(0, 1fr); }
+    .s-caffeine h2 { font-size: min(calc(40cqw / (var(--len) * .42)), 22cqh); }
+    .s-caffeine .words h2 + .like { margin-top: 12px; }
+    .s-caffeine .like { font-size: 20px; }
+    .ecg { align-self: stretch; width: auto; height: 100%; margin: 0; }
 
     .poster { grid-template-columns: 1fr 1.75fr; }
     .poster .face { padding: 16px 18px; }

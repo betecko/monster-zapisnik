@@ -98,6 +98,16 @@ const Quips = (() => {
     [Infinity, 'Finanční poradce si to přečetl a beze slova odešel.'],
   ];
 
+  // k miligramům kofeinu za celý rok
+  const CAFFEINE = [
+    [400, 'Tolik zvládne i\u00a0babička na návštěvě.'],
+    [4000, 'Kávovar v\u00a0kanceláři tě zatím nebere jako konkurenci.'],
+    [12000, 'Barista by tě zdravil jménem. A\u00a0opatrně.'],
+    [24000, 'Italská babička by zbledla. A\u00a0ta už viděla ledacos.'],
+    [48000, 'Kávovar by na to šel do předčasného důchodu.'],
+    [Infinity, 'Kardiolog si tě uložil do oblíbených.'],
+  ];
+
   const upTo = (n, rows, kind) => { const text = rows.find(([max]) => n <= max)[1]; return text[kind] || text; };
   const top = s => s.ranking[0];
   const share = s => top(s).n / s.n;
@@ -151,6 +161,8 @@ const Quips = (() => {
     },
 
     receipt: s => upTo(s.spent, SPENT, s.kind),
+
+    caffeine: s => upTo(s.mg, CAFFEINE),
 
     // jedno až tři slova do souhrnu
     verdict(s) {
