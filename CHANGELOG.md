@@ -20,6 +20,7 @@ Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí a
 
 ### Opravené
 
+- Appka se už nedá omylem zvětšit dvěma prsty ani dvojitým klepnutím.
 - Plechovka Red Bullu v Nastavení se vybarví hned po zapnutí.
 - Bublinka ve spodní liště má stejný tvar jako lišta a nahoře a dole už nevypadá uříznutá.
 - Lišta na iPhonu už mezi záložkami neskáče nahoru a dolů a nezůstává pod ní šedý pruh.
