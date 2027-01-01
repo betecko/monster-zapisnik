@@ -2,7 +2,7 @@
 
 Osobní zápisník vypitých energeťáků do mobilu. Klepneš na plus, vybereš plechovku z lednice a appka si pohlídá kalendář, útratu i statistiky.
 
-**[Otevřít appku](https://betecko.github.io/monster-zapisnik/)** · **[Stáhnout APK pro Android](https://github.com/betecko/monster-zapisnik/releases/latest/download/monster-zapisnik.apk)**
+**[Otevřít appku](https://betecko.github.io/monster-zapisnik/)** · **[Stáhnout APK pro Android](https://github.com/betecko/monster-zapisnik/releases/latest/download/monster-zapisnik.apk)** · **[Co je nového](CHANGELOG.md)**
 
 ![Kalendář, lednice, přehled měsíce, víčka a Wrapped](docs/nahled.png)
 

@@ -1,0 +1,31 @@
+# Co je nového
+
+Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí appku zavřít a znovu otevřít. Zápisky při tom zůstanou.
+
+## 1. ledna 2027
+
+### Nové
+
+- **Přetahování bublinky.** Podrž prst na spodní liště, odjeď nad jinou záložku a pusť. Když prstem odjedeš vysoko nad lištu, nic se nepřepne.
+- **Nová spodní lišta.** Je skleněná, má nové ikony a plus stojí vedle ní. Level teď najdeš jen v Postupu.
+- **Podpis** na konci Nastavení.
+
+### Opravené
+
+- Lišta na iPhonu už mezi záložkami neskáče nahoru a dolů a nezůstává pod ní šedý pruh.
+- Podržení prstu už neoznačuje text.
+- Po aktualizaci se nepomíchají staré a nové soubory. Když na slabém signálu dorazí jen část, appka se jednou sama načte znovu.
+
+## 31. prosince 2026
+
+### První verze
+
+- Kalendář a zápis na pár klepnutí, cena je nepovinná.
+- Lednice se 70 Monstery a vlastní příchutě i s fotkou.
+- 10 Red Bullů, které se zapínají v Nastavení.
+- Přehled měsíce i celého roku.
+- Postup s levely, měsíčními výzvami, sbírkou příchutí a víčky.
+- Wrapped od Silvestra do 7. ledna.
+- Záloha zápisků do souboru.
+- Běh bez internetu.
+- [APK pro Android 7 a novější](https://github.com/betecko/monster-zapisnik/releases/tag/android-1.0).
