@@ -4,7 +4,7 @@
   // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
   // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
   // když na sobě ty tři soubory závisí.
-  window.VERZE = '15';
+  window.VERZE = '16';
   try {
     if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
       sessionStorage.setItem('znovu', 'ano');
@@ -30,6 +30,7 @@
   const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const dateOf = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
   const todayKey = () => keyOf(new Date());
+  const yesterdayKey = () => { const now = new Date(); return keyOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)); };
   const isDateKey = key => typeof key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key) && keyOf(dateOf(key)) === key;
 
   const fmtDay = new Intl.DateTimeFormat('cs', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -311,6 +312,7 @@
     renderGate();
     renderProgress();
     if (pageNow() === 'settings') renderSettings();
+    if (isOpen($('day-dialog'))) renderDay();
     followFile();
     justAdded = null;
     finishLater(200);
@@ -648,6 +650,7 @@
         h('span', { class: 'num' }, String(d)),
         drunk.length
           ? h('span', { class: 'cans' }, shown.map((e, i) => can(flavor(e.flavorId), {
+            'data-entry': e.id,
             class: e.id === justAdded ? 'drop-in' : null,
             style: `--x:${FAN[shown.length][i][0]};--r:${FAN[shown.length][i][1]}deg`,
           })))
@@ -932,13 +935,62 @@
 
   // ---------- Karta nad stránkou ----------
 
-  // Jedna karta pro plechovku, víčko i zálohu. Obrázek (pic) do ní přiletí z místa, na které se kleplo (from), a při zavření
-  // se tam zase vrátí. facts = dlaždice [popisek, hodnota], go = [popisek, akce] zeleného tlačítka.
-  const infoFizz = Fizz($('info-fizz'), isCalm);
-  let flown = null, homing = 0; // odkud obrázek odletěl a kde je v kartě, když je schovaná pod displejem (base)
-  function showInfo(title, { pic = null, body = [], facts = [], go = null, tone = '#8b979d', from = null }) {
+  // Plechovky a víčka do karty přiletí z místa, na které se kleplo, a při zavření se tam vrátí. pic() = obrázek v kartě,
+  // home() = jeho místo na stránce. Jsou to funkce, protože karta i stránka se mezitím můžou překreslit.
+  let flown = [], carrier = null, ground = 0, homing = 0; // ground = kde má karta spodní okraj, když stojí
+  // co je zrovna v kartě, není na stránce
+  function borrow(card, list) {
     landed();
-    const card = $('info-dialog'), start = from?.getBoundingClientRect();
+    if (isCalm() || !onPhone.matches) return;
+    flown = list.map(x => ({ ...x, from: x.home() })).filter(x => x.from?.offsetHeight);
+    carrier = card;
+    flown.forEach(({ from }) => from.classList.add('flown'));
+  }
+  function takeOff(card, list) {
+    borrow(card, list);
+    // karta je teď ještě celá pod displejem a zrovna vyráží (viz @keyframes card)
+    ground = card.getBoundingClientRect().bottom - sunk(card);
+    const starts = flown.map(x => spot(x.from));
+    flown.forEach(({ pic }, i) => inAir(pic(), img => fly(img, starts[i], 26 + i * 12, 5)));
+  }
+  const sunk = card => card.offsetHeight + 150; // o kolik sjede celá, viz closeDialog
+  // Letící obrázek je nad vším v kartě a neodráží se na polici.
+  function inAir(img, go) {
+    img.classList.add('air');
+    go(img).finished.then(() => img.classList.remove('air'), () => {});
+  }
+  function landed() {
+    clearTimeout(homing);
+    flown.forEach(({ from }) => from.classList.remove('flown'));
+    flown = [];
+    carrier = null;
+  }
+  document.querySelectorAll('.card').forEach(card => {
+    // Cesta zpátky. Karta mezitím sjíždí pod displej, takže se cíl počítá od místa, kde skončí. Těsně před koncem se obrázek
+    // prolne do toho na stránce, ať jeho záře nezmizí naráz.
+    card.addEventListener('leave', () => {
+      if (carrier !== card || card.matches('.handing')) return;
+      const sink = ground + sunk(card) - card.getBoundingClientRect().bottom; // o kolik karta ještě sjede
+      flown.forEach(({ pic, home }) => {
+        const img = pic(), to = home();
+        if (!img || !to?.offsetHeight) return;
+        const end = spot(to), now = img.getBoundingClientRect();
+        img.getAnimations().forEach(a => a.cancel());
+        const { left, width, height, bottom } = img.getBoundingClientRect();
+        img.classList.add('air');
+        img.animate([{ transform: placed({ left, width, height, bottom }, now) }, { transform: placed({ left, width, height, bottom: bottom + sink }, end) }], { duration: 300, easing: GLIDE, fill: 'forwards' });
+        img.animate([{}, { opacity: 0 }], { duration: 130, delay: 170, fill: 'forwards' });
+      });
+      homing = setTimeout(landed, 160);
+    });
+    card.addEventListener('close', () => { if (!card.open && carrier === card) landed(); });
+  });
+
+  // Jedna karta pro plechovku, víčko i zálohu. pic = obrázek, from = odkud přiletí, facts = dlaždice [popisek, hodnota],
+  // go = [popisek, akce] zeleného tlačítka.
+  const infoFizz = Fizz($('info-fizz'), isCalm);
+  function showInfo(title, { pic = null, body = [], facts = [], go = null, tone = '#8b979d', from = null }) {
+    const card = $('info-dialog');
     card.style.setProperty('--tone', tone);
     card.querySelector('.card-in').classList.toggle('plain', !pic);
     $('info-title').textContent = title;
@@ -953,29 +1005,10 @@
     infoFizz.stop();
     infoFizz.tint(tone);
     infoFizz.start();
-    if (!start?.height || isCalm() || !onPhone.matches) return;
-    flown = { from, pic, base: fly(pic, start, 26, 5) };
-    from.classList.add('flown');
+    takeOff(card, [{ pic: () => pic, home: () => from }]);
   }
-  function landed() {
-    clearTimeout(homing);
-    flown?.from.classList.remove('flown');
-    flown = null;
-  }
-  // Cesta zpátky. Karta mezitím sjíždí pod displej, takže se cíl počítá od místa, kde skončí. Těsně před koncem se obrázek
-  // prolne do toho na stránce, ať jeho záře nezmizí naráz.
-  $('info-dialog').addEventListener('leave', () => {
-    if (!flown || $('info-dialog').matches('.handing')) return;
-    const { from, pic, base } = flown, home = from.getBoundingClientRect(), now = pic.getBoundingClientRect();
-    // stránka se mezitím mohla překreslit
-    if (!home.height) return;
-    pic.getAnimations().forEach(a => a.cancel());
-    pic.animate([{ transform: placed(pic.getBoundingClientRect(), now) }, { transform: placed(base, home) }], { duration: 300, easing: GLIDE, fill: 'forwards' });
-    pic.animate([{}, { opacity: 0 }], { duration: 130, delay: 170, fill: 'forwards' });
-    homing = setTimeout(landed, 160);
-  });
-  $('info-dialog').addEventListener('close', () => { if (!$('info-dialog').open) { infoFizz.stop(); landed(); } });
-  addEventListener('resize', () => { infoFizz.resize(); landed(); });
+  $('info-dialog').addEventListener('close', () => { if (!$('info-dialog').open) infoFizz.stop(); });
+  addEventListener('resize', () => { infoFizz.resize(); dayFizz.resize(); landed(); });
 
   // Zapsat: plechovka z karty přeletí rovnou do karty v lednici
   function handOver(id) {
@@ -1429,6 +1462,7 @@
     clearTimeout(filling);
     $('shelves').classList.toggle('arriving', !draft.flavorId && !isCalm());
     $('add-dialog').classList.toggle('handed', Boolean(from));
+    dayFizz.stop();
     showDialog('add-dialog');
     if (from) fly($('show').firstChild, from, 12);
     fitTabs();
@@ -1448,6 +1482,7 @@
   }
   $('add-dialog').addEventListener('close', () => {
     fizz.stop();
+    if (isOpen($('day-dialog'))) dayFizz.start();
     $('show').classList.remove('opened');
     clearTimeout(glowing);
     paintTone();
@@ -1618,11 +1653,18 @@
   function fly(img, from, lift, tilt = 8) {
     const to = img.getBoundingClientRect();
     img.animate([{ transform: placed(to, from) }, { transform: 'none' }], { duration: 440, easing: GLIDE });
-    img.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `0 ${-lift}px`, rotate: `${from.left + from.width / 2 > to.left + to.width / 2 ? tilt : -tilt}deg`, offset: .34 }, { translate: '0 0', rotate: '0deg', offset: .8 }, { translate: '0 0', rotate: '0deg' }], { duration: 480, easing: 'ease-in-out' });
-    return to;
+    return img.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `0 ${-lift}px`, rotate: `${from.left + from.width / 2 > to.left + to.width / 2 ? tilt : -tilt}deg`, offset: .34 }, { translate: '0 0', rotate: '0deg', offset: .8 }, { translate: '0 0', rotate: '0deg' }], { duration: 480, easing: 'ease-in-out' });
   }
-  // Posun a zvětšení, po kterém bude to, co leží v a, vypadat, že stojí v b. Počítá se od středu spodní hrany.
-  const placed = (a, b) => `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.bottom - a.bottom}px) scale(${b.height / a.height})`;
+  // Kde obrázek stojí, jako by nebyl natočený, a o kolik natočený je
+  function spot(el) {
+    const box = el.getBoundingClientRect(), width = el.offsetWidth, height = el.offsetHeight, m = new DOMMatrix(getComputedStyle(el).transform);
+    return { left: box.left + (box.width - width) / 2, bottom: box.bottom - (box.height - height) / 2, width, height, turn: Math.atan2(m.b, m.a) * 180 / Math.PI };
+  }
+  // Posun, natočení a zvětšení, po kterých bude to, co leží v a, vypadat, že stojí v b. Počítá se od středu spodní hrany.
+  function placed(a, b) {
+    const turn = b.turn || 0, rad = turn * Math.PI / 180, half = b.height / 2;
+    return `translate(${b.left + b.width / 2 - a.left - a.width / 2 - Math.sin(rad) * half}px, ${b.bottom - a.bottom - half + Math.cos(rad) * half}px) rotate(${turn}deg) scale(${b.height / a.height})`;
+  }
 
   function pick(id, animate = true, origin = null) {
     const changed = draft.flavorId !== id, from = origin?.getBoundingClientRect();
@@ -1757,51 +1799,177 @@
     navigator.storage?.persist?.().catch(() => {});
   });
 
-  // ---------- Detail dne ----------
+  // ---------- Karta dne ----------
 
+  // Jedna plechovka stojí ve velké kartě jako v přehledu, víc jich stojí vedle sebe na polici jako v lednici.
   let openDayKey = null;
+  const dayFizz = Fizz($('day-fizz'), isCalm);
+  const sign = d => svg(`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`);
+  // hrnek, ouško s párou
+  const CUP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.500h11V15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 11h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3.500v3M12.500 3.500v3"/></svg>';
+  const PEN = 'M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500zM13.500 7l3.500 3.500', BIN = 'M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9l1-12.500M10.300 10.500v5.500M13.700 10.500v5.500';
+  const dayCan = id => $('day-body').querySelector(`[data-entry="${id}"]`);
 
   function openDay(key) {
     openDayKey = key;
     renderDay();
     showDialog('day-dialog');
+    dayFizz.start();
+    const shelf = $('day-body').querySelector('.day-shelf'), list = dayEntries();
+    takeOff($('day-dialog'), dayFlights(list));
+    if (list.length < 4) return;
+    // Na delší polici jsou vidět ty poslední, stejné jako v kalendáři. Nepřiletí, police by je za letu ořízla, jen dosednou.
+    shelf.scrollLeft = shelf.scrollWidth;
+    if (!isCalm()) [...shelf.querySelectorAll('img')].slice(-4).forEach((img, i) => land(img, 130 + i * 55));
+  }
+  const dayEntries = () => entries.filter(e => e.date === openDayKey);
+  const dayFlights = list => (list.length > 3 ? [] : list.map(({ id }) => ({ pic: () => dayCan(id), home: () => $('days').querySelector(`.cans [data-entry="${id}"]`) })));
+  const land = (img, delay) => img.animate([{ translate: '0 -24px', opacity: 0 }, { opacity: 1, offset: .3 }, { translate: '0 0' }], { duration: 420, delay, easing: 'cubic-bezier(.3, 1.7, .5, 1)', fill: 'backwards' });
+
+  // Dnešek a včerejšek mají jméno, jinak je velkým písmem den v týdnu. Rok je u data, jen když není letošní.
+  function dayName(key) {
+    const name = { [todayKey()]: 'Dnes', [yesterdayKey()]: 'Včera' }[key], long = (name || key.slice(0, 4) === todayKey().slice(0, 4) ? fmtDay : fmtDayYear).format(dateOf(key));
+    return name ? [name, long] : [capital(long.slice(0, long.indexOf(' '))), long.slice(long.indexOf(' ') + 1)];
   }
 
   function renderDay() {
-    const list = entries.filter(e => e.date === openDayKey);
-    $('day-title').textContent = capital(fmtDay.format(dateOf(openDayKey)));
+    const card = $('day-dialog'), list = dayEntries(), tones = list.map(e => flavor(e.flavorId).tone);
+    const [name, date] = dayName(openDayKey);
+    $('day-title').replaceChildren(name, ' ', h('small', {}, date));
     $('day-add').textContent = list.length ? 'Přidat další' : Words.say('Zapsat {monster}', talk());
-    $('day-entries').replaceChildren(...(list.length ? list.map(e => {
-      const f = flavor(e.flavorId);
-      const created = new Date(e.createdAt);
-      const facts = [e.price !== null ? money(e.price) : 'bez ceny', keyOf(created) === e.date ? `zapsáno v ${fmtTime.format(created)}` : null].filter(Boolean).join(', ');
-      return h('li', { style: `--tone:${f.tone}` },
-        can(f),
-        h('div', {}, h('b', {}, f.name), h('small', {}, facts)),
-        h('span', { class: 'row-actions' },
-          h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Upravit ${f.name}`, onclick: () => openAdd({ entry: e }) }, 'Upravit'),
-          h('button', { type: 'button', class: 'btn quiet danger', 'aria-label': `Smazat ${f.name}`, onclick: () => removeEntry(e) }, 'Smazat')),
-      );
-    }) : [h('li', { class: 'none' }, 'Tenhle den je prázdný.')]));
+    card.classList.toggle('several', list.length > 1);
+    Object.entries({ '--tone': tones[0] || '#8b979d', '--t1': tones[0], '--t2': tones[tones.length >> 1], '--t3': tones.at(-1) }).forEach(([key, tone]) => card.style.setProperty(key, tone || ''));
+    $('day-body').replaceChildren(...(
+      list.length > 1 ? [h('ul', { class: 'day-shelf shelf' + (list.length > 3 ? ' long' : '') }, list.map(dayItem)), dayCaffeine(list)]
+        : list.length ? [h('div', { class: 'info-pic', 'aria-hidden': 'true' }, dayPic(list[0])), dayOnly(list[0]), dayCaffeine(list)]
+          : [h('div', { class: 'info-pic', 'aria-hidden': 'true' }, h('i', { class: 'day-none' })), h('div', { class: 'info-main day-only' }, h('p', {}, 'Tenhle den je prázdný.')), dayCaffeine(list)]));
+    dayFizz.tint(tones);
+    dayFizz.resize();
+    if (!isOpen(card)) return;
+    borrow(card, dayFlights(list));
+    // tlačítko, které mělo fokus, po překreslení zmizelo
+    if (document.activeElement === document.body) $('day-title').focus({ preventScroll: true });
+  }
+  const dayPic = e => can(flavor(e.flavorId), { 'data-entry': e.id });
+  const isFirst = e => entries.find(x => x.flavorId === e.flavorId).id === e.id;
+  function dayFacts(e, full) {
+    const created = new Date(e.createdAt);
+    return [e.price !== null ? money(e.price).replace(' ', '\u00a0') : 'bez\u00a0ceny', keyOf(created) === e.date && `${full ? 'zapsáno v\u00a0' : ''}${fmtTime.format(created)}`].filter(Boolean).join(', ');
+  }
+  function dayActs(e, full) {
+    const { name } = flavor(e.flavorId);
+    return h('div', { class: 'day-acts' },
+      h('button', { type: 'button', class: 'btn', 'aria-label': `Upravit ${name}`, onclick: () => editEntry(e) }, sign(PEN), full && 'Upravit'),
+      h('button', { type: 'button', class: 'btn danger', 'aria-label': `Smazat ${name}`, onclick: () => removeEntry(e) }, sign(BIN), full && 'Smazat'));
+  }
+  const dayOnly = e => h('div', { class: 'info-main day-only' }, h('b', {}, flavor(e.flavorId).name), h('p', {}, dayFacts(e, true)), isFirst(e) && h('p', { class: 'day-first' }, 'Poprvé'), dayActs(e, true));
+  const dayItem = e => h('li', { class: 'can', style: `--tone:${flavor(e.flavorId).tone}` },
+    h('span', { class: 'stand' }, dayPic(e), isFirst(e) && h('span', { class: 'shelf-tag' }, h('span', { class: 'times' }, 'poprvé'))),
+    h('div', { class: 'day-tag' }, h('b', {}, flavor(e.flavorId).name), h('small', {}, dayFacts(e)), dayActs(e)));
+
+  // Kofein za den v hrncích espressa po 80 mg. Každý hrnek má barvu plechovky, na kterou vychází.
+  function dayCaffeine(list) {
+    const flavors = list.map(e => flavor(e.flavorId)), total = flavors.reduce((sum, f) => sum + f.mg, 0), cups = total && Math.max(1, Math.round(total / 80));
+    const ofCup = i => { let mg = (i + .5) / cups * total; return flavors.find(f => (mg -= f.mg) < 0) || flavors.at(-1); };
+    return h('dl', { class: 'info-facts day-caffeine' }, h('div', {},
+      h('dt', {}, 'Kofein za den'),
+      h('dd', {}, `${flavors.some(f => f.custom || f.missing) ? 'asi ' : ''}${new Intl.NumberFormat('cs').format(total)}\u00a0mg`),
+      h('dd', { class: 'cups' },
+        h('span', { 'aria-hidden': 'true' }, Array.from({ length: cups }, (_, i) => { const cup = svg(CUP); cup.style.cssText = `--tone:${ofCup(i).tone};--wait:${Math.round(i * Math.min(60, 420 / cups))}ms`; return cup; })),
+        cups ? `${cups * 80 === total ? '' : 'asi '}jako ${cups === 1 ? 'jedno' : cups} ${plural(cups, 'espresso', 'espressa', 'espress')}` : 'ani jedno espresso')));
+  }
+
+  // Upravit: plechovka přeletí z karty rovnou do lednice. Den pod ní zůstane otevřený.
+  function editEntry(entry) {
+    const img = dayCan(entry.id), from = onPhone.matches && !isCalm() ? img.getBoundingClientRect() : null;
+    if (from) img.animate([{ opacity: 0 }, { opacity: 0 }], 300);
+    openAdd({ entry, from });
   }
 
   async function removeEntry(entry, undoOfAdd = false) {
     const ok = await guard(async () => { await Db.remove('entries', entry.id); await reload(); });
     if (!ok) return;
+    const settle = watchDay();
     render();
+    settle();
     takeRewards();
-    if ($('day-dialog').open) renderDay();
     if (undoOfAdd) { toast('Zápis zrušen.'); return; }
     toast(`Smazáno: ${flavor(entry.flavorId).name}`, {
       label: 'Vrátit zpět',
       run: async () => {
         if (!await guard(async () => { await Db.put('entries', entry); await reload(); })) return;
+        const settle = watchDay();
         render();
-        if ($('day-dialog').open) renderDay();
+        settle();
       },
     });
   }
 
+  // Zapamatuje si, jak karta vypadá, a po překreslení z toho vyjede: smazaná plechovka se zmáčkne, ostatní přejedou na nová
+  // místa a vrácená dosedne. Když se přitom mění celá karta, stará podoba se prolne do nové. Nejdřív se všechno změří a teprve
+  // pak mění, jinak by prohlížeč počítal rozvržení několikrát za sebou a první snímek by se opozdil.
+  function watchDay() {
+    const card = $('day-dialog'), body = $('day-body'), now = card.querySelector('.card-in');
+    if (!isOpen(card) || isCalm()) return () => {};
+    const box = el => el.getBoundingClientRect(), shelfOf = () => body.querySelector('.day-shelf');
+    const look = () => ({
+      card: box(card), head: box(card.querySelector('.sheet-head')), host: box(shelfOf() || now), slid: shelfOf()?.scrollLeft || 0,
+      cans: new Map([...body.querySelectorAll('[data-entry]')].map(img => { const li = img.closest('li'); return [img.dataset.entry, { img, li, box: box(img), place: li && box(li) }]; })),
+    });
+    const was = look(), wasShelf = Boolean(shelfOf());
+    was.cans.forEach(({ img, li }) => (li || img).getAnimations({ subtree: true }).forEach(a => a.cancel()));
+    const old = h('div', { class: 'day-was' + (wasShelf ? ' several' : ''), style: card.getAttribute('style'), inert: true }), copy = now.cloneNode(true);
+    copy.querySelector('canvas').remove();
+    copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+
+    return () => {
+      const shelf = shelfOf(), back = [...(shelf?.children || [])].find(li => !was.cans.has(li.querySelector('img').dataset.entry));
+      // posunutá police zůstane, kde byla, jen vrácená plechovka musí být vidět
+      if (shelf) shelf.scrollLeft = back ? Math.min(Math.max(was.slid, back.offsetLeft + back.offsetWidth - shelf.clientWidth), back.offsetLeft) : was.slid;
+      const is = look(), same = wasShelf === Boolean(shelf) && was.cans.size > 0 === is.cans.size > 0;
+      const by = is.card.height - was.card.height, grown = same || Math.abs(by) < 4 ? 0 : by, up = Math.max(0, grown), edge = up ? 'top' : 'bottom';
+      const moved = Math.abs(is.head.left - was.head.left) + Math.abs(is.head.top - is.card[edge] - was.head.top + was.card[edge]) > 6;
+      // ostatní počkají, až se smazaná zmáčkne
+      const time = { duration: 340, delay: is.cans.size < was.cans.size ? 130 : 0, easing: GLIDE, fill: 'backwards' };
+
+      // vyšší karta se vysune zespodu, z nižší stará podoba jen vybledne
+      if (up) card.animate([{ translate: `0 ${up}px` }, { translate: '0 0' }], time);
+      old.style.cssText += `;translate:none;${edge}:0;height:${was.card.height}px`;
+      if (!same) {
+        copy.querySelectorAll('[data-entry]' + (moved ? '' : ', .sheet-head')).forEach(el => el.classList.add('gone'));
+        old.append(copy);
+        now.querySelectorAll((moved ? '.sheet-head, ' : '') + '.info-main, .day-tag, .shelf-tag, .info-facts, .day-none').forEach(el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 60, fill: 'backwards' }));
+        // stín na zemi až pod plechovkou, která dosedá
+        now.querySelector('.info-pic')?.animate([{ opacity: 0 }, { opacity: 1 }], { ...time, pseudoElement: '::before' });
+      }
+      now.before(old);
+      old.animate([{}, { opacity: 0 }], { duration: up ? 140 : 240, easing: 'ease-out', fill: 'forwards' }).onfinish = () => old.remove();
+
+      is.cans.forEach(({ img, li, box, place }, id) => {
+        const from = was.cans.get(id);
+        if (!from) land(img, 110);
+        else if (!same) inAir(img, () => img.animate([{ transform: `translateY(${-up}px) ${placed(box, from.box)}` }, { transform: 'none' }], time));
+        else if (Math.abs(from.place.left - place.left) + Math.abs(from.place.width - place.width) > .5) li.animate([{ translate: `${from.place.left + from.place.width / 2 - place.left - place.width / 2}px 0` }, { translate: '0 0' }], time);
+      });
+      was.cans.forEach(({ img, li, box, place }, id) => { if (!is.cans.has(id)) crush(img, same ? li : img, same ? place : box, shelf || now, is); });
+      // dvojité klepnutí nesmí smazat i plechovku, která se zrovna posunula pod prst
+      body.inert = true;
+      setTimeout(() => { body.inert = false; }, 420);
+    };
+  }
+
+  // Smazaná plechovka zůstane chvíli stát, kde stála (na polici i s cedulkou), a zmáčkne se na placku.
+  function crush(img, el, { left, top, width, height }, host, is) {
+    el.classList.add('crushed');
+    el.inert = true;
+    el.style.cssText += `;left:${left - is.host.left + is.slid}px;top:${top - is.host.top}px;width:${width}px;height:${height}px`;
+    el.querySelectorAll('.day-tag, .shelf-tag').forEach(tag => tag.animate([{}, { opacity: 0 }], { duration: 130, fill: 'forwards' }));
+    host.prepend(el);
+    img.animate([{ scale: '1 1' }, { scale: '.97 1.03', offset: .16, easing: 'cubic-bezier(.5, 0, .9, .4)' }, { scale: '1.16 .1', offset: .62 }, { scale: '1.12 .13', offset: .74 }, { scale: '1.2 .08' }], { duration: 330, fill: 'forwards' });
+    el.animate([{ opacity: 1, offset: .74 }, { opacity: 0 }], { duration: 330, fill: 'forwards' }).onfinish = () => el.remove();
+  }
+
+  $('day-dialog').addEventListener('close', () => { if (!$('day-dialog').open) dayFizz.stop(); });
   $('day-add').addEventListener('click', () => openAdd({ date: openDayKey }));
 
   // ---------- Příchutě ----------
@@ -2056,8 +2224,7 @@
   const own = () => [...saved.values()];
   const records = n => `${n} ${plural(n, 'zápisek', 'zápisky', 'zápisků')}`;
   const sinceDay = key => {
-    const now = new Date(), yesterday = keyOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-    return key === todayKey() ? 'z\u00a0dneška' : key === yesterday ? 'ze včerejška' : `z\u00a0${fmtDate.format(dateOf(key))}`;
+    return key === todayKey() ? 'z\u00a0dneška' : key === yesterdayKey() ? 'ze včerejška' : `z\u00a0${fmtDate.format(dateOf(key))}`;
   };
   const keep = (key, value) => Backup.put(key, value).catch(err => console.warn(err));
   function markSent(mark) { night.sent = { day: todayKey(), night: nightKey(), mark }; keep('soubor-stav', night.sent); }

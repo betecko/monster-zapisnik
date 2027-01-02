@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="cs" data-verze="15">
+<html lang="cs" data-verze="16">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
@@ -172,13 +172,16 @@
   </dialog>
 
   <!-- Co se pilo v daný den -->
-  <dialog id="day-dialog" class="sheet" aria-labelledby="day-title">
-    <header class="sheet-head">
-      <h2 id="day-title" tabindex="-1" autofocus></h2>
-      <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </header>
-    <ul class="entries" id="day-entries"></ul>
-    <footer class="sheet-foot"><button type="button" class="btn go" id="day-add">Přidat další</button></footer>
+  <dialog id="day-dialog" class="sheet card day-card" aria-labelledby="day-title">
+    <div class="card-in">
+      <canvas id="day-fizz" aria-hidden="true"></canvas>
+      <header class="sheet-head">
+        <h2 id="day-title" tabindex="-1" autofocus></h2>
+        <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <div class="info" id="day-body"></div>
+      <footer class="sheet-foot"><button type="button" class="btn go" id="day-add">Přidat další</button></footer>
+    </div>
   </dialog>
 
   <!-- Seznam příchutí -->

@@ -33,7 +33,7 @@ const Fizz = (() => {
         ctx.globalAlpha = b.a * Math.max(0, Math.min(1, (b.y - top) / ((h - top) * .35)));
         ctx.beginPath();
         ctx.arc(b.x + Math.sin(b.sway) * 5, b.y, b.r, 0, 6.3);
-        ctx.fillStyle = color;
+        ctx.fillStyle = Array.isArray(color) ? color[Math.min(color.length - 1, Math.floor(b.x / w * color.length))] : color;
         ctx.fill();
         ctx.globalAlpha *= .8;
         ctx.beginPath();
@@ -72,7 +72,8 @@ const Fizz = (() => {
         ctx.clearRect(0, 0, w, h);
       },
       resize() { if (frame) fit(); },
-      tint(c) { color = c; },
+      // jedna barva, nebo víc barev vedle sebe zleva doprava
+      tint(c) { color = Array.isArray(c) && c.length < 2 ? c[0] || '#8b979d' : c; },
       // Vystříkne z bodu [x, y] v souřadnicích okna. Vrátí false, když jsou animace vypnuté.
       spray(x, y) {
         if (!frame) return false;
