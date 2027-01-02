@@ -14,7 +14,7 @@
 
 :root {
   color-scheme: dark;
-  --verze: 12; /* viz začátek js/app.js */
+  --verze: 13; /* viz začátek js/app.js */
 
   --bg: #0a0d0e;
   --panel: #141a1d;
@@ -446,12 +446,13 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 
 /* ---------- Lednice ---------- */
 
+/* Na počítači okno: vlevo karta s vybranou plechovkou, vpravo police. Na telefonu další stránka appky (viz níž). */
 .fridge {
   width: min(1220px, calc(100vw - 32px));
   height: min(850px, calc(var(--tall, 100dvh) - 32px));
-  border-radius: 24px;
-  background: #06090a;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), 0 0 140px -20px color-mix(in oklab, var(--tone) 60%, transparent), 0 40px 120px #000;
+  border-radius: 28px;
+  background: linear-gradient(#151b1e, #0b0f10);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), inset 0 1px 0 rgb(255 255 255 / .16), 0 0 140px -20px color-mix(in oklab, var(--tone) 60%, transparent), 0 40px 120px #000;
 }
 .fridge form {
   position: relative;
@@ -460,39 +461,37 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
   grid-template: "head cooler" auto "stage cooler" minmax(0, 1fr) / 390px minmax(0, 1fr);
 }
 
-/* levá půlka: vybraná plechovka */
-.backdrop {
-  grid-area: 1 / 1 / 3 / 2;
-  position: relative;
-  overflow: hidden;
-  background: #0a0e10;
-}
+/* karta vybrané plechovky, stejná jako řádky v Co se pilo */
+.backdrop { grid-area: 1 / 1 / 3 / 2; position: relative; overflow: hidden; margin: 10px 0 10px 10px; border-radius: 20px; background: #0f1416; }
 /* barva vybrané plechovky: dvě vrstvy, nová se prolne přes starou (crossfade v js/app.js) */
 .backdrop i {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   background:
-    radial-gradient(86% 52% at 50% 44%, color-mix(in oklab, var(--tone) 62%, transparent), transparent),
-    linear-gradient(color-mix(in oklab, var(--tone) 14%, #0c1113), #0a0e10);
+    radial-gradient(86% 52% at 50% 46%, color-mix(in oklab, var(--tone) 56%, transparent), transparent),
+    linear-gradient(color-mix(in oklab, var(--tone) 22%, #12191b), color-mix(in oklab, var(--tone) 8%, #0d1214));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 34%, transparent), inset 0 1px 0 rgb(255 255 255 / .18);
   opacity: 0;
   transition: opacity .4s ease;
 }
 .backdrop i.on { opacity: 1; }
 .backdrop canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-.fridge-head { grid-area: head; position: relative; padding: 26px 20px 0 30px; }
+.fridge-head { grid-area: head; position: relative; padding: 32px 20px 0 34px; }
 /* celé výšky, ať záložky pod nadpisem neleží na zlomku pixelu a bublinka při dojezdu necukne */
-.fridge-head h2 { font-size: 34px; font-weight: 700; line-height: 39px; }
-.date-pick { position: relative; display: inline-flex; align-items: center; gap: 9px; height: 42px; margin-top: 10px; padding: 0 16px 0 13px; border-radius: 21px; background: rgb(255 255 255 / .11); font-size: 15.5px; font-weight: 600; white-space: nowrap; }
-.date-pick svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.date-pick:has(input:focus-visible) { outline: 3px solid var(--go); outline-offset: 2px; }
+.fridge-head h2 { font-family: var(--tight); font-size: 46px; font-weight: 700; line-height: 42px; letter-spacing: -.01em; }
+/* datum je podtitulek, jako rok pod názvem měsíce */
+.date-pick { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 44px; margin: -3px 0 -5px; color: var(--ink-2); font: 300 25px/1 var(--tight); white-space: nowrap; }
+.date-pick svg { flex: none; width: 19px; height: 19px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+@media (hover: hover) { .date-pick:hover { color: var(--ink); } }
+.date-pick:has(input:focus-visible) { outline: 3px solid var(--go); outline-offset: 0; border-radius: 8px; }
 /* přes celé tlačítko leží neviditelné pole s datem, klepnutí otevře výběr data přímo v systému */
 /* menší písmo než 16px by na iPhonu po klepnutí přiblížilo stránku */
-.date-pick input { font-size: 16px; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.date-pick input { font-size: 16px; position: absolute; inset: 0 -12px; width: calc(100% + 24px); height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .date-pick input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
 
-.stage { grid-area: stage; position: relative; min-height: 0; display: flex; flex-direction: column; padding: 16px 30px 28px; }
+.stage { grid-area: stage; position: relative; min-height: 0; display: flex; flex-direction: column; padding: 16px 30px 30px 40px; }
 .show {
   flex: 1;
   min-height: 0;
@@ -505,7 +504,7 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
   transition: transform .25s ease-out;
 }
 .show::before { content: ""; position: absolute; bottom: -15px; width: 210px; height: 30px; border-radius: 50%; background: radial-gradient(rgb(0 0 0 / .75), transparent 70%); }
-.show img { position: relative; height: 100%; max-height: 430px; max-width: 78%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 36px color-mix(in oklab, var(--tone) 55%, transparent)); }
+.show img { position: relative; height: 100%; max-height: 430px; max-width: 78%; object-fit: contain; object-position: bottom; transform-origin: 50% 100%; filter: drop-shadow(0 0 36px color-mix(in oklab, var(--tone) 55%, transparent)); }
 /* obrys, dokud není vybráno */
 .fridge:not(.chosen) .show { background: center bottom / auto min(100%, 430px) no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='250' viewBox='0 0 100 250'%3E%3Cg fill='%23ffffff' fill-opacity='.05' stroke='%23ffffff' stroke-opacity='.5' stroke-dasharray='4 3.500'%3E%3Cpath d='M20 4H80C83 4 83 9 81 11 84 22 96 24 96 38V224C96 236 84 238 80 246H20C16 238 4 236 4 224V38C4 24 16 22 19 11 17 9 17 4 20 4Z'/%3E%3Cpath d='M19 11H81'/%3E%3C/g%3E%3C/svg%3E"); }
 .show.opened img { animation: opened .5s ease-out; }
@@ -520,7 +519,7 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 
 .price label { display: block; margin-bottom: 5px; font-size: 14px; color: var(--ink-2); }
 .price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.price-field { display: flex; align-items: center; width: 112px; height: 46px; padding-right: 12px; border-radius: 12px; background: rgb(0 0 0 / .5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .28); color: var(--ink-2); }
+.price-field { display: flex; align-items: center; width: 112px; height: 46px; padding-right: 12px; border-radius: 14px; background: rgb(0 0 0 / .42); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); color: var(--ink-2); }
 .price-field:focus-within { box-shadow: inset 0 0 0 2px var(--go); }
 .price-field input { flex: 1; min-width: 0; height: 100%; padding: 0 6px 0 14px; border: 0; background: none; color: var(--ink); font-size: 19px; outline: 0; }
 .price-field input::placeholder { color: transparent; }
@@ -528,43 +527,46 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 .chip { height: 38px; padding: 0 11px; border: 0; border-radius: 19px; background: rgb(255 255 255 / .13); font-size: 15px; }
 @media (hover: hover) { .chip:hover { background: rgb(255 255 255 / .24); } }
 .price .error { margin-top: 4px; }
-.stage .btn.go { width: 100%; min-height: 58px; margin-top: 16px; border-radius: 14px; font-size: 20px; }
+/* stejný materiál jako plus ve spodní liště */
+.stage .btn.go { width: 100%; min-height: 58px; margin-top: 16px; border-radius: 99px; font-size: 20px; }
+.stage .btn.go:is(:not(:disabled), .done) { color: var(--go-ink); background: linear-gradient(#c4f545, #9dd71b); box-shadow: inset 0 -7px 12px -6px rgb(48 78 0 / .42), inset 0 6px 11px -6px rgb(255 255 255 / .7), 0 8px 22px -8px rgb(150 210 30 / .5); transition: scale .34s cubic-bezier(.3, 1.6, .5, 1); }
+.stage .btn.go:active:not(:disabled) { scale: .97; transition-duration: .1s; }
 
-/* pravá půlka: police */
-.cooler { grid-area: cooler; position: relative; min-height: 0; display: flex; flex-direction: column; background: linear-gradient(rgb(205 255 232 / .1), transparent 150px), #070b0c; }
-/* svítící lišty po stranách lednice */
-.cooler::before, .cooler::after { content: ""; position: absolute; z-index: 3; top: 0; bottom: 0; width: 3px; background: linear-gradient(#f4fff2, #c9f77c 40%, #a5dc1e); box-shadow: 0 0 22px 3px rgb(180 240 70 / .5); pointer-events: none; }
-.cooler::before { left: 0; }
-.cooler::after { right: 0; }
-/* u Red Bullů se světlo přebarví na modro */
-.cooler::before, .cooler::after { transition: filter .4s; }
-[data-shelf="redbull"] .cooler::before, [data-shelf="redbull"] .cooler::after { filter: hue-rotate(128deg) saturate(1.4); }
-.fridge[open] .cooler { animation: light-on .5s linear; }
-@keyframes light-on { 0%, 14% { filter: brightness(.12); } 18% { filter: brightness(1.2); } 26% { filter: brightness(.2); } 40% { filter: brightness(.25); } 48%, 100% { filter: none; } }
+/* police */
+.cooler { grid-area: cooler; position: relative; min-height: 0; display: flex; flex-direction: column; }
 
-.tabs { position: relative; display: flex; gap: 4px; margin-right: 76px; padding: 20px 26px 12px 24px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent); }
-.tabs button { flex: none; height: 40px; padding: 0 15px; border: 0; border-radius: 20px; background: none; color: var(--ink-2); font-weight: 600; line-height: 22px; }
-@media (hover: hover) { .tabs button:hover { background: rgb(255 255 255 / .1); color: var(--ink); } }
-.tabs button[aria-pressed="true"] { background: var(--ink); color: #0b0e0f; }
+/* Záložky polic: sklo jako spodní lišta a v něm stejná bublinka. */
+.tab-bar { position: relative; flex: none; align-self: flex-start; max-width: calc(100% - 110px); height: 50px; margin: 18px 86px 14px 26px; border-radius: 99px; overflow: hidden; background: linear-gradient(rgb(255 255 255 / .11), rgb(255 255 255 / .05)); }
+.tab-bar::before { content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; background: linear-gradient(168deg, rgb(255 255 255 / .42), rgb(255 255 255 / .12) 30%, rgb(255 255 255 / .06) 62%, rgb(255 255 255 / .22)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.tabs { position: relative; display: flex; height: 100%; padding: 4px; border-radius: inherit; overflow-x: auto; scrollbar-width: none; }
+.tabs button { flex: 1 0 auto; height: 42px; padding: 0 15px; border: 1px solid transparent; border-radius: 99px; background: none; color: #ccd5d3; font-size: 15.5px; font-weight: 600; line-height: 22px; }
+@media (hover: hover) { .tabs button:hover { color: var(--ink); } }
+/* hrana bublinky má všude plnou barvu, ať se na ní části nesčítají (viz .dock-pill) */
+.tabs { --pill: linear-gradient(#4a5255, #2c3336) padding-box, linear-gradient(#858d90, #5a6265 46%, #545b5e) border-box; }
+.tabs button[aria-pressed="true"] { background: var(--pill); color: #c3f345; }
 .tabs button:focus-visible { outline-offset: -3px; }
 .tabs button span { display: inline-block; transition: scale .16s; }
 .tabs button:active span { scale: .9; }
-/* bublinka, která se přelévá mezi záložkami (pourTab v app.js) */
-.tabs.pouring button[aria-pressed="true"] { background: none; color: var(--ink-2); }
+/* když se nevejdou, jede se do strany a u kraje se ztrácejí */
+.tabs.over { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
+.tabs.over::after { content: ""; flex: none; width: 24px; }
+/* bublinka, která se přelévá mezi záložkami (pourTab v js/app.js) */
+.tabs.pouring button[aria-pressed="true"] { background: none; color: #ccd5d3; }
 .pour { position: absolute; top: 0; bottom: 0; left: 0; overflow: hidden; pointer-events: none; }
 .pour i { position: absolute; left: 0; overflow: hidden; font-style: normal; will-change: transform; }
-.pour i i { inset: 0; border-radius: inherit; background: var(--ink); }
+.pour i i { inset: 0; border-radius: inherit; }
+.pour i i::before { content: ""; position: absolute; inset: 0; border: 1px solid transparent; border-radius: inherit; background: var(--pill); }
+/* levý oblouk hrany drží vnější okno */
+.pour > i::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 21px; border: 1px solid #646c6f; border-right: 0; border-radius: 99px 0 0 99px; }
 .pour span { position: absolute; inset: 0; will-change: transform; }
-.pour b { position: absolute; font: inherit; color: #0b0e0f; white-space: nowrap; }
-.fridge .close { position: absolute; z-index: 4; top: 18px; right: 20px; background: rgb(255 255 255 / .1); }
+.pour b { position: absolute; font: inherit; color: #c3f345; white-space: nowrap; }
+.fridge .close { position: absolute; z-index: 4; top: 19px; right: 22px; width: 48px; height: 48px; background: rgb(255 255 255 / .1); }
 
 .shelves {
-  /* řada = prostor nad plechovkou, plechovka a hrana police se jménem */
+  /* řada = prostor nad plechovkou, plechovka, hrana police a pod ní jméno */
   --lift: 20px;
-  --can: 142px;
-  --rail: 42px;
-  --stand: calc(var(--lift) + var(--can) + 11px);
-  --row: calc(var(--stand) + var(--rail));
+  --can: 140px;
+  --rail: 58px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -572,39 +574,57 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
   padding: 0 26px 22px;
   scrollbar-color: rgb(255 255 255 / .25) transparent;
 }
+.shelves section { position: relative; }
 .shelves section + section { margin-top: 30px; }
-.shelves section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 6px 0 12px; }
-.shelves h3 { font-size: 20px; }
-.shelves header small { font-size: 14px; color: var(--ink-2); }
+.shelves section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 4px 4px 11px; }
+.shelves h3 { font-size: 22px; }
+.shelves header small { font-size: 15px; color: var(--ink-2); }
+/* Vitrína jako ve sbírce v Postupu: sklo, světlo shora po zadní stěně a pod každou řadou skleněná police. */
 .shelf {
+  --stand: calc(var(--lift) + var(--can) + 10px);
+  --row: calc(var(--stand) + var(--rail));
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   grid-auto-rows: var(--row);
-  /* světlo shora a skleněná hrana police pod každou řadou */
-  border-radius: 10px;
+  padding: 0 8px;
+  border-radius: 22px;
   background:
-    linear-gradient(transparent var(--stand), rgb(236 255 246 / .9) var(--stand) calc(var(--stand) + 1px), rgb(140 185 175 / .5) calc(var(--stand) + 1px) calc(var(--stand) + 3px), #263235 calc(var(--stand) + 3px), #161e21 var(--row)) 0 0 / 100% var(--row),
-    linear-gradient(rgb(0 0 0 / .4), transparent 16px, transparent) 0 0 / 100% var(--row),
-    linear-gradient(rgb(215 255 238 / .13), rgb(215 255 238 / .03) 55%, rgb(215 255 238 / .1) var(--stand), transparent var(--stand)) 0 0 / 100% var(--row);
+    linear-gradient(90deg, rgb(0 0 0 / .3), transparent 12% 88%, rgb(0 0 0 / .3)),
+    linear-gradient(transparent var(--stand), rgb(240 255 250 / .82) var(--stand) calc(var(--stand) + 1px), rgb(196 224 218 / .3) calc(var(--stand) + 1px) calc(var(--stand) + 4px), rgb(255 255 255 / .1) calc(var(--stand) + 4px) calc(var(--stand) + 5px), rgb(0 0 0 / .22) calc(var(--stand) + 5px), transparent calc(var(--stand) + 20px)) 0 0 / 100% var(--row),
+    linear-gradient(rgb(225 255 244 / .13), rgb(225 255 244 / .02) 62%, rgb(225 255 244 / .1) var(--stand), transparent var(--stand)) 0 0 / 100% var(--row),
+    linear-gradient(rgb(255 255 255 / .07), rgb(255 255 255 / .04)),
+    rgb(9 13 14 / .5);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), inset 0 1px 0 rgb(255 255 255 / .16);
 }
-.can { position: relative; display: block; padding: 0; border: 0; border-radius: 8px; background: none; }
+/* Žárovka pod stropem vitríny. Police přijedou potmě a světlo se za jízdy po bliknutí rozsvítí, jako v opravdové lednici. */
+.shelves section::after { content: ""; position: absolute; top: 42px; left: 0; right: 0; height: 190px; border-radius: 22px 22px 0 0; background: radial-gradient(62% 100% at 50% 0, rgb(232 255 246 / .17), transparent); pointer-events: none; }
+.arriving section::after { animation: lamp .54s linear; }
+.arriving section::before { content: ""; position: absolute; z-index: 1; inset: 42px 0 0; border-radius: 22px; background: rgb(5 8 9 / .62); opacity: 0; pointer-events: none; animation: dark .54s linear; }
+@keyframes lamp { 0%, 32% { opacity: 0; } 35% { opacity: 1; } 43%, 54% { opacity: .1; } 58% { opacity: 1; } 65% { opacity: .5; } 74%, 100% { opacity: 1; } }
+@keyframes dark { 0%, 32% { opacity: 1; } 35% { opacity: .2; } 43%, 54% { opacity: .9; } 58% { opacity: 0; } 65% { opacity: .4; } 74%, 100% { opacity: 0; } }
+.can { position: relative; display: block; padding: 0; border: 0; border-radius: 12px; background: none; }
 .can:focus-visible { outline-offset: -2px; }
-.can .stand { position: relative; height: var(--stand); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 11px; }
-/* kužel světla a záře pod plechovkou */
-.can .stand::before { content: ""; position: absolute; inset: 0 2px 0; background: radial-gradient(50% 80% at 50% 100%, color-mix(in oklab, var(--tone) 85%, transparent), transparent); opacity: .2; transition: opacity .2s; }
-.can img { position: relative; height: var(--can); max-width: 88%; object-fit: contain; object-position: bottom; -webkit-box-reflect: below -1px linear-gradient(transparent 91%, rgb(0 0 0 / .5)); transition: translate .22s cubic-bezier(.3, 1.6, .5, 1), scale .22s cubic-bezier(.3, 1.6, .5, 1); transform-origin: bottom; }
-.can .tag { height: var(--rail); padding: 3px 4px 0; display: flex; justify-content: center; align-items: center; }
-.can .tag span { padding: 3px 7px 4px; border-radius: 7px; font-family: var(--display); font-size: 14.5px; font-weight: 600; line-height: 1.14; color: #cbd6d5; text-wrap: balance; overflow-wrap: anywhere; }
-/* kolikrát už se tahle příchuť pila */
-.can .times { position: absolute; top: 9px; left: 50%; margin-left: 15px; padding: 3px 6px 2px; border-radius: 7px; background: #0b1012; color: var(--ink); font-family: var(--display); font-size: 13px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 1px rgb(255 255 255 / .2); }
-.can .from { position: absolute; top: 9px; right: 50%; margin-right: 15px; padding: 3px 5px 2px; border-radius: 7px; background: var(--ink); color: #0b1012; font-family: var(--display); font-size: 12px; font-weight: 700; line-height: 1; }
-@media (hover: hover) { .can:hover .stand::before { opacity: .65; } }
+.can .stand { position: relative; height: var(--stand); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; }
+/* záře příchutě na zadní stěně */
+.can .stand::before { content: ""; position: absolute; inset: 0; background: radial-gradient(50% 78% at 50% 100%, color-mix(in oklab, var(--tone) 85%, transparent), transparent); opacity: .26; transition: opacity .25s; }
+.can img { position: relative; height: var(--can); max-width: 88%; object-fit: contain; object-position: bottom; -webkit-box-reflect: below -1px linear-gradient(transparent 91%, rgb(0 0 0 / .5)); transform-origin: bottom; transition: opacity .16s, translate .34s cubic-bezier(.3, 1.6, .5, 1), scale .22s cubic-bezier(.3, 1.6, .5, 1); }
+.can .tag { height: var(--rail); padding: 13px 1px 0; display: flex; justify-content: center; align-items: flex-start; overflow: hidden; }
+.can .tag span { font-family: var(--tight); font-size: 16px; font-weight: 600; line-height: 1.06; letter-spacing: .01em; color: #d8e0de; text-wrap: balance; overflow-wrap: anywhere; }
+.can .tag .long { font-size: 14.5px; line-height: 1.04; letter-spacing: -.012em; }
+/* cenovka na hraně police: z které země plechovka je a kolikrát už se pila */
+.can .shelf-tag { position: absolute; z-index: 1; left: 50%; bottom: -10px; translate: -50% 0; display: flex; gap: 3px; }
+.can :is(.times, .from) { padding: 3px 6px 2px; border-radius: 6px; font-family: var(--display); font-size: 12.5px; font-weight: 700; line-height: 1; box-shadow: 0 2px 5px rgb(0 0 0 / .45); }
+.can .times { background: #e9efec; color: #10171a; }
+.can .from { background: #2b3437; color: var(--ink); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 2px 5px rgb(0 0 0 / .45); }
+@media (hover: hover) { .can:hover .stand::before { opacity: .6; } }
 @media (hover: hover) { .can:hover img { translate: 0 -6px; } }
 @media (hover: hover) { .can:hover .tag span { color: var(--ink); } }
+/* vybraná je venku z lednice, na polici po ní zbyl jen obrys ve vlastní záři */
 .can[aria-pressed="true"] .stand::before { opacity: 1; }
-.can[aria-pressed="true"] img { translate: 0 -7px; scale: 1.06; }
-.can[aria-pressed="true"] .tag span { background: var(--ink); color: #0b0e0f; }
-.missing { padding: 24px 0 6px; color: var(--ink-2); }
+.can[aria-pressed="true"] .stand::after { content: ""; position: absolute; bottom: 10px; height: var(--can); aspect-ratio: 2 / 5; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='250'%3E%3Cpath d='M20 4H80C83 4 83 9 81 11 84 22 96 24 96 38V224C96 236 84 238 80 246H20C16 238 4 236 4 224V38C4 24 16 22 19 11 17 9 17 4 20 4Z' fill='%23000' fill-opacity='.3' stroke='%23fff' stroke-opacity='.4' stroke-width='2'/%3E%3C/svg%3E"); }
+.can[aria-pressed="true"] img { opacity: 0; translate: 0 -14px; transition: none; }
+.can[aria-pressed="true"] .tag span { color: #c3f345; }
+.missing { padding: 24px 4px 6px; color: var(--ink-2); }
 .missing .link { color: var(--ink); }
 
 /* ---------- Den ---------- */
@@ -698,56 +718,55 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 .set-card h2 { font-size: 21px; }
 .set-card p { color: var(--ink-2); }
 
-/* Automatická záloha: zapnutím na kartě se měsíc dobarví do úplňku a padne noc. Hýbou se jen vrstvy, to telefon zvládne plynule. */
+/* Automatická záloha. Vypnutá je šedá karta se srpkem. Zapnutím z měsíce sjede stín a rozzáří se (.rising), potom se od
+   něj kartou rozlije noc, karta se roztáhne a vyjdou hvězdy (.on). Hýbou se jen vrstvy, to telefon zvládne plynule. */
 .night { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .06)); }
-.night::before, .night::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity .45s; }
-.night::before { background: linear-gradient(165deg, #27408f, #16235a 48%, #101a3c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), inset 0 1px 0 rgb(255 255 255 / .18); }
-/* hvězdy vyjdou chvilku po setmění */
-.night::after {
-  pointer-events: none;
-  background:
-    radial-gradient(1.2px 1.2px at 25% 9%, #fff, transparent), radial-gradient(1px 1px at 44% 9%, rgb(255 255 255 / .8), transparent),
-    radial-gradient(1.5px 1.5px at 63% 13%, #fff, transparent), radial-gradient(1px 1px at 75% 7%, rgb(255 255 255 / .7), transparent),
-    radial-gradient(1.2px 1.2px at 94% 12%, #fff, transparent), radial-gradient(1px 1px at 4% 11%, rgb(255 255 255 / .8), transparent),
-    radial-gradient(1.2px 1.2px at 97% 57%, rgb(255 255 255 / .8), transparent), radial-gradient(1px 1px at 52% 63%, rgb(255 255 255 / .8), transparent),
-    radial-gradient(1.5px 1.5px at 83% 95%, #fff, transparent), radial-gradient(1px 1px at 55% 95%, rgb(255 255 255 / .7), transparent);
-}
-.night.on::before { opacity: 1; }
-.night.on::after { opacity: 1; transition: opacity .7s .25s; }
+.night::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(160 185 255 / .2), inset 0 1px 0 rgb(220 230 255 / .3); opacity: 0; transition: opacity .25s; }
+.night.on::after { opacity: 1; transition: opacity .4s .45s; }
+.night .set-row { min-height: 90px; }
+.night .set-text small { transition: color .3s; }
 .night.on .set-text small { color: #c3cdf0; }
-.night .set-row { min-height: 88px; }
-/* Měsíc se vybarvuje jako ciferník po směru hodinových ručiček (.rising): šedá půlka se pootočí a zakryje výřez, pak se
-   od trojky dokola rozjede žlutá. Kruh ze dvou půlek: spodní okénko odkryje 3 až 9, horní 9 až 3, točí se jen půlkruhy
-   uvnitř. Potom padne noc, karta se rozšíří (.on) a hned vyskočí krátery. */
+
 .moon { position: relative; display: grid; place-items: center; }
-.moon::before { content: ""; position: absolute; left: 50%; top: 50%; z-index: -1; width: 300px; height: 260px; margin: -130px 0 0 -150px; background: radial-gradient(closest-side, rgb(255 236 170 / .32), rgb(255 236 170 / .1) 52%, transparent); opacity: 0; transition: opacity .45s; }
-.night.on .moon::before { opacity: 1; }
-.phase { position: relative; width: 42px; height: 42px; overflow: hidden; border-radius: 50%; }
-.phase i, .phase span { position: absolute; inset: 0; }
-.phase .moon-gap { inset: -25px; background: radial-gradient(circle, transparent 17.200px, #6d6f70 17.800px); transform: translate(21px, -10.400px); }
-.phase .moon-fill { right: 50%; background: #6d6f70; transform: rotate(14deg); transform-origin: 100% 50%; transition: transform .35s .12s cubic-bezier(.4, 0, .3, 1); }
-.phase .moon-gold { opacity: 0; transition: opacity .25s; }
-.moon-gold span { overflow: hidden; }
-.moon-gold span:nth-of-type(1) { top: 50%; }
-.moon-gold span:nth-of-type(2) { bottom: 50%; }
-.moon-gold i { background: #fff3c9; }
-.moon-gold span i { transition: transform 0s .25s; }
-.moon-gold span:nth-of-type(1) i { top: -100%; bottom: 100%; transform-origin: 50% 100%; }
-.moon-gold span:nth-of-type(2) i { top: 100%; bottom: -100%; transform-origin: 50% 0; }
-.moon-gold .moon-full { opacity: 0; transition: opacity 0s .25s; }
-.phase .pit { inset: auto; left: 9.400px; top: 10.400px; width: 9.200px; height: 9.200px; border-radius: 50%; background: #dcc98d; transform: scale(0); transition: transform .14s; }
-.phase .pit:nth-of-type(4) { left: 21.500px; top: 18px; width: 12px; height: 12px; }
-.phase .pit:nth-of-type(5) { left: 13.200px; top: 26.700px; width: 5.600px; height: 5.600px; }
-.phase .pit:nth-of-type(6) { left: 24.600px; top: 8.100px; width: 4.800px; height: 4.800px; }
-.night:is(.rising, .on) .moon-fill { transform: rotate(113deg); transition: transform .5s cubic-bezier(.45, .1, .7, .8); }
-.night:is(.rising, .on) .moon-gold { opacity: 1; transition: opacity 0s .48s; }
-.night:is(.rising, .on) .moon-gold span i { transform: rotate(180deg); transition: transform .5s .48s cubic-bezier(.3, .2, .7, .7); }
-.night:is(.rising, .on) .moon-gold span:nth-of-type(2) i { transition: transform .5s .98s cubic-bezier(.3, .3, .6, 1); }
-.night:is(.rising, .on) .moon-full { opacity: 1; transition: opacity 0s 1.48s; }
-.night.on .pit { transform: none; transition: transform .36s .28s cubic-bezier(.3, 1.9, .5, 1); }
-.night.on .pit:nth-of-type(4) { transition-delay: .35s; }
-.night.on .pit:nth-of-type(5) { transition-delay: .42s; }
-.night.on .pit:nth-of-type(6) { transition-delay: .48s; }
+.moon > * { grid-area: 1 / 1; }
+.moon-globe { position: relative; width: 54px; height: 54px; overflow: hidden; border-radius: 50%; scale: .8; transition: scale .5s cubic-bezier(.4, 0, .3, 1); }
+.moon-globe > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+.moon-silver { background: linear-gradient(215deg, #8b9496 30%, #d3dada 88%); }
+.moon-gold { background: radial-gradient(circle at 36% 30%, #fffdf2, #fff1c2 36%, #f9dc92 68%, #dfb05a); opacity: 0; transition: opacity .3s .14s; }
+.moon-face { transform: rotate(-150deg); transition: transform .5s cubic-bezier(.4, 0, .3, 1); }
+/* stín má měkký okraj a je kousek průsvitný, takže je i na tmavé straně trochu poznat povrch */
+.moon-globe > .moon-shade { inset: -4px; width: auto; height: auto; background: radial-gradient(closest-side, rgb(21 27 30 / .95) 82%, rgb(21 27 30 / .7) 90%, rgb(21 27 30 / 0)); transform: translate(11px, -8px); transition: transform .5s cubic-bezier(.4, 0, .3, 1); }
+.moon-limb { box-shadow: inset -4px -5px 10px rgb(132 82 8 / .42), inset 2px 2px 5px rgb(255 255 255 / .7); opacity: 0; transition: opacity .3s; }
+.moon-glow { position: absolute; left: 50%; top: 50%; z-index: -1; width: 220px; height: 220px; margin: -110px; opacity: 0; scale: .35; transition: opacity .3s, scale .5s; }
+.moon-glow::before { content: ""; position: absolute; inset: 0; background: radial-gradient(closest-side, rgb(255 240 200 / .9) 23%, rgb(255 226 170 / .46) 29%, rgb(200 205 255 / .27) 42%, rgb(160 180 255 / .11) 68%, transparent); }
+.moon-ring { width: 54px; height: 54px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgb(255 240 195 / .9), 0 0 10px 1px rgb(255 232 165 / .6); opacity: 0; }
+/* Noc je kruh se světlým okrajem. Na konci je větší než karta, takže je z něj pak jen pozadí. */
+.moon-dusk { --reach: 2.7; position: absolute; left: 50%; top: 50%; z-index: -2; width: 320px; height: 320px; margin: -160px; border-radius: 50%; background: radial-gradient(closest-side, #2f4ea8, #1d327c 30%, #141f52 62%, #101a42 88%, rgb(132 168 255 / .85) 95%, rgb(132 168 255 / 0)); opacity: 0; transform: scale(.08); transition: transform .48s cubic-bezier(.5, 0, .4, 1), opacity .12s .36s; }
+@media (min-width: 440px) { .moon-dusk { --reach: 4.6; } }
+
+.night:is(.rising, .on) .moon-globe { scale: 1; transition: scale 1.05s cubic-bezier(.5, -.5, .3, 1.6); }
+.night:is(.rising, .on) .moon-gold { opacity: 1; transition: opacity .5s .1s; }
+.night:is(.rising, .on) .moon-face { transform: none; transition: transform 1.5s cubic-bezier(.3, .4, .2, 1); }
+.night:is(.rising, .on) .moon-shade { transform: translate(64px, -46px); transition: transform 1s cubic-bezier(.45, 0, .35, 1); }
+.night:is(.rising, .on) .moon-limb { opacity: 1; transition: opacity .45s .5s; }
+.night:is(.rising, .on) .moon-glow { opacity: 1; scale: 1; transition: opacity .7s .36s, scale 1s .36s cubic-bezier(.2, .8, .3, 1); }
+.night.on .moon-dusk { opacity: 1; transform: scale(var(--reach)); transition: transform 1s cubic-bezier(.2, .6, .3, 1), opacity .08s; }
+.night.on .moon-glow::before { animation: moon-breath 3.8s 1.4s ease-in-out infinite alternate; }
+@keyframes moon-breath { to { opacity: .72; scale: .94; } }
+
+/* Hvězdy rozsvěcí noc, jak se k nim dostane (--d počítá js/app.js). Některé pak blikají a občas jedna spadne. */
+.night-sky { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.night-sky i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); opacity: 0; scale: 0; transition: opacity .16s, scale .16s; }
+.night-sky i::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #fff; }
+.night-sky .big::before { border-radius: 0; background: radial-gradient(closest-side, #fff 12%, transparent 34%), radial-gradient(50% 9% at 50% 50%, #fff, transparent), radial-gradient(9% 50% at 50% 50%, #fff, transparent); }
+.night.on .night-sky i { opacity: var(--o); scale: 1; transition: opacity .3s var(--d), scale .5s var(--d) cubic-bezier(.3, 2.4, .5, 1); }
+.night.on .blink::before { animation: star-blink var(--t) var(--d) ease-in-out infinite alternate; }
+@keyframes star-blink { 30% { opacity: 1; } to { opacity: .18; } }
+.night-sky b { position: absolute; left: 84%; top: -3px; width: 82px; height: 1.6px; border-radius: 1px; background: linear-gradient(90deg, #fff, rgb(190 208 255 / .55) 22%, transparent); transform-origin: 0 50%; opacity: 0; }
+.night.on .night-sky b { animation: meteor 13s 1.15s linear infinite; }
+@keyframes meteor { from { opacity: 0; transform: rotate(-25deg) translateX(30px) scaleX(.2); } .8% { opacity: 1; } 4.200% { opacity: .9; } 6% { opacity: 0; transform: rotate(-25deg) translateX(-250px); } to { opacity: 0; transform: rotate(-25deg) translateX(-250px); } }
+/* při vypnutí patička jen zhasne, kartu pod ní zatím stáhne ořez (renderBackup v js/app.js) */
+.night-foot.leaving { position: absolute; left: 0; right: 0; top: var(--foot); }
 .night-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 14px 14px 18px; }
 .night-foot p { min-width: 0; font-weight: 600; line-height: 1.35; text-wrap: pretty; }
 .night-foot .btn { flex: none; min-height: 42px; padding: 0 16px; border-radius: 13px; background: rgb(255 255 255 / .16); color: var(--ink); }
@@ -815,16 +834,17 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 /* Telefon na šířku a jiná hodně nízká okna: na vybranou plechovku vedle ceny není místo. */
 @media (min-width: 761px) and (max-height: 560px) {
   .gain { margin-bottom: 10px; text-align: left; }
-  .shelves { --rail: 50px; }
   .fridge { width: 100vw; height: var(--tall, 100dvh); border-radius: 0; }
+  .backdrop { margin: 0; border-radius: 0; }
   .fridge-head { padding: 14px 16px 0 calc(18px + env(safe-area-inset-left)); }
-  .fridge-head h2 { font-size: 24px; line-height: 28px; }
+  .fridge-head h2 { font-size: 30px; line-height: 28px; }
+  .date-pick { font-size: 20px; }
   .stage { padding: 10px 18px 14px calc(18px + env(safe-area-inset-left)); overflow-y: auto; }
   .show { display: none; }
   .picked { margin: auto 0 10px; font-size: 24px; text-align: left; }
-  .tabs { padding-top: 12px; }
+  .tab-bar { margin: 10px 80px 10px 22px; }
   .cooler { padding-right: env(safe-area-inset-right); }
-  .fridge .close { top: 10px; right: calc(12px + env(safe-area-inset-right)); }
+  .fridge .close { top: 11px; right: calc(12px + env(safe-area-inset-right)); }
 }
 
 /* ---------- Telefon ---------- */
@@ -992,7 +1012,7 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
     height: var(--plus);
     background: linear-gradient(#c4f545, #9dd71b);
     box-shadow: inset 0 -7px 12px -6px rgb(48 78 0 / .42), inset 0 6px 11px -6px rgb(255 255 255 / .7), 0 10px 26px -6px rgb(150 210 30 / .42), 0 3px 8px rgb(0 0 0 / .38);
-    transition: scale .34s cubic-bezier(.3, 1.6, .5, 1);
+    transition: scale .34s cubic-bezier(.3, 1.6, .5, 1), opacity .18s;
   }
   .plus::after { background: linear-gradient(168deg, rgb(255 255 255 / .85), rgb(255 255 255 / .2) 34%, transparent 62%, rgb(255 255 255 / .34)); }
   .plus svg { width: 29px; height: 29px; stroke-width: 2.5; }
@@ -1035,12 +1055,12 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
   @keyframes toast { from { opacity: 0; translate: 0 24px; } }
   .toast .link { padding: 8px 0; margin: -8px 0; }
   dialog .toast { bottom: calc(24px + var(--safe-b)); }
-  .fridge .toast { inset: calc(118px + env(safe-area-inset-top)) auto auto 50%; }
+  .fridge .toast { inset: calc(12px + var(--under)) auto auto 50%; }
 
   /* ----- okna vyjíždějí zespodu ----- */
   .sheet, .sheet.wide { width: 100%; max-height: calc(var(--tall, 100dvh) - 28px - env(safe-area-inset-top)); margin: auto 0 0; border-radius: 22px 22px 0 0; }
   .kb .sheet { max-height: calc(var(--vh) - 12px); margin-bottom: calc(var(--tall, 100dvh) - var(--vh) - var(--vt)); }
-  .sheet[open], .fridge[open] { animation: rise .44s cubic-bezier(.32, .72, 0, 1); }
+  .sheet[open] { animation: rise .44s cubic-bezier(.32, .72, 0, 1); }
   @keyframes rise { from { translate: 0 100%; } }
   .sheet-head { position: relative; touch-action: none; padding: 26px 8px 12px 18px; }
   .sheet-head::before { content: ""; position: absolute; top: 9px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgb(255 255 255 / .28); }
@@ -1069,121 +1089,155 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
   .swatches button { width: 40px; height: 40px; }
   .set-card .btn.go { min-height: 54px; border-radius: 14px; font-size: 18px; }
 
-  /* ----- lednice: jedna obrazovka od kraje ke kraji ----- */
-  .fridge { inset: 0 auto auto 0; margin: 0; width: 100%; height: var(--tall, 100dvh); border-radius: 0; box-shadow: none; background: #080c0d; }
+  /* ----- lednice: další stránka appky -----
+     Plech a záře zůstávají stát, jsou to ty ze stránky. Jen kalendář zhasne a místo něj zespodu vyjedou police.
+     Zhasíná se průhledností: klepnout pod otevřené okno stejně nejde a visibility by přepočítala každý prvek stránky. */
+  .page { transition: opacity .2s .05s; }
+  html:has(.fridge[open]:not(.leaving)) :is(.page, .plus) { opacity: 0; transition: opacity .12s, scale .14s; }
+  html:has(.fridge[open]:not(.leaving)) .plus { scale: .6; }
+  /* zhasnutá stránka zůstává nakreslená, takže se při zavření rozsvítí hned */
+  html:has(.fridge[open]) .page { will-change: opacity; }
+  /* okno dne, ze kterého se lednice otevřela, zůstává pod ní a po zavření se zase ukáže */
+  #day-dialog, #day-dialog::backdrop { transition: opacity .22s; }
+  html:has(.fridge[open]:not(.leaving)) #day-dialog,
+  html:has(.fridge[open]:not(.leaving)) #day-dialog::backdrop { opacity: 0; transition-duration: .12s; }
+  .fridge {
+    /* kde začínají záložky a kde pod nimi police */
+    --bar: calc(102px + env(safe-area-inset-top));
+    --under: calc(var(--bar) + 50px);
+    inset: 0 auto auto 0; margin: 0; width: 100%; height: var(--tall, 100dvh); border-radius: 0; box-shadow: none; background: none;
+    overflow: clip; /* ne hidden: to by šlo posunout ze skriptu a scrollIntoView to za příjezdu polic udělá */
+  }
+  .fridge::backdrop { background: none; }
   .kb .fridge { top: var(--vt); height: var(--vh); }
-  /* police jsou i za panelem, ať se při jeho příjezdu neuříznou */
-  .fridge form { grid-template: "head" auto "cooler" minmax(0, 1fr) "stage" auto / minmax(0, 1fr); }
-  .cooler { grid-row: 2 / 4; }
+  /* police sahají přes celý displej: nahoře pod sklo se záložkami, dole za kartu s plechovkou */
+  .fridge form { grid-template: "head" minmax(0, 1fr) "stage" auto / minmax(0, 1fr); }
+  .cooler { grid-area: 1 / 1 / 3 / 2; }
+  .cooler::after { content: ""; position: absolute; z-index: 1; inset: auto 0 0; height: calc(46px + var(--safe-b)); background: linear-gradient(transparent, rgb(6 8 9 / .9)); pointer-events: none; animation: fade-in .2s; }
+  @keyframes fade-in { from { opacity: 0; } }
 
-  .fridge-head { padding: calc(16px + env(safe-area-inset-top)) 72px 16px 16px; background: #101618; }
-  .fridge-head h2 { font-size: 28px; line-height: 32px; }
-  .date-pick { height: 44px; margin-top: 10px; border-radius: 22px; font-size: 16px; }
-  .fridge .close { top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 48px; height: 48px; }
+  /* nadpis a záložky se jen rozsvítí, police vyjedou zespodu a druhá se za první kousek opozdí */
+  .fridge[open] { animation: none; }
+  .fridge[open] :is(.fridge-head, .tab-bar, .close) { animation: show-up .34s .06s cubic-bezier(.32, .72, 0, 1) backwards; }
+  .fridge[open] .tab-bar { animation-delay: .1s; }
+  .fridge[open] .shelves { animation: pull-up .5s cubic-bezier(.32, .72, 0, 1); }
+  .arriving > :nth-child(2) { animation: lag .54s cubic-bezier(.32, .72, 0, 1); }
+  @keyframes show-up { from { opacity: 0; translate: 0 22px; } }
+  @keyframes pull-up { from { opacity: 0; translate: 0 56vh; } 40% { opacity: 1; } }
+  @keyframes lag { from { translate: 0 90px; } }
+  /* zavření je totéž pozpátku: nadpis zhasne na místě, police a karta sjedou dolů */
+  .fridge.leaving :is(.fridge-head, .tab-bar, .close) { opacity: 0; animation: none; transition: opacity .12s; }
+  .fridge.leaving .shelves { opacity: 0; translate: 0 46vh; animation: none; transition: opacity .2s, translate .32s cubic-bezier(.32, .72, 0, 1); }
+  .fridge.leaving canvas,
+  .fridge.leaving .cooler::after { opacity: 0; transition: opacity .2s; }
+  .fridge.leaving :is(.stage, .backdrop) { translate: 0 calc(100% + 70px); animation: none; transition: translate .3s cubic-bezier(.32, .72, 0, 1); }
 
-  /* zářivka je nahoře přes celou šířku a svítí na police pod sebou */
-  .cooler { background: linear-gradient(rgb(205 255 232 / .17), rgb(205 255 232 / .03) 300px, transparent 460px); }
-  .cooler::before { inset: 0 0 auto; width: auto; height: 3px; background: linear-gradient(90deg, #a5dc1e, #f4fff2 30% 70%, #a5dc1e); box-shadow: 0 0 26px 4px rgb(180 240 70 / .55); }
-  /* rozsvícení zářivky: přes police leží tma a zabliká, samotné police se kvůli tomu nepřekreslují */
-  .fridge[open] .cooler { animation: none; }
-  .cooler::after { inset: 0; z-index: 4; width: auto; background: #000; box-shadow: none; opacity: 0; animation: dark .5s linear; }
-  @keyframes dark { 0%, 14% { opacity: .88; } 18% { opacity: 0; } 26% { opacity: .8; } 40% { opacity: .75; } 48%, 100% { opacity: 0; } }
-  .tabs { margin: 0; padding: 16px 10px 10px; gap: 0; mask-image: none; }
-  .tabs button { flex: 1 0 auto; height: 44px; padding: 0 10px; border-radius: 22px; }
+  .fridge-head { align-self: start; z-index: 3; padding: calc(16px + env(safe-area-inset-top)) 72px 0 16px; }
+  .fridge .close { top: calc(13px + env(safe-area-inset-top)); right: 16px; }
+
+  .tab-bar { position: absolute; z-index: 3; top: var(--bar); left: 16px; right: 16px; max-width: none; margin: 0; background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .03) 60%), rgb(20 26 28 / .56); -webkit-backdrop-filter: blur(16px) saturate(2); backdrop-filter: blur(16px) saturate(2); box-shadow: 0 10px 26px rgb(0 0 0 / .36); }
+  .tabs button { padding: 0 7px; }
   /* S Red Bullem nebo vlastními příchutěmi je záložek víc, tak se přimáčknou. Když se ani tak nevejdou, jede se do strany. */
-  .tabs.many { padding-inline: 8px; }
-  .tabs.many button { min-width: 44px; padding: 0 5px; font-size: 15px; }
-  .tabs.over { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
-  .tabs.over button { padding: 0 9px; }
-  .tabs.over::after { content: ""; flex: none; width: 24px; }
+  .tabs.many button { min-width: 44px; padding: 0 5px; font-size: 14.5px; }
+  .tabs.over button { padding: 0 10px; }
 
-  .shelves { --lift: 22px; --can: 146px; --rail: 44px; padding: 4px 0 34px; padding-bottom: calc(34px + var(--covered)); scroll-padding-bottom: var(--covered); scrollbar-width: none; }
-  /* nahoře se police ztrácejí pod záložkami; barva je z pozadí lednice v tom místě */
-  .shelves::before { content: ""; position: sticky; z-index: 2; top: 0; display: block; height: 12px; margin-bottom: -12px; background: linear-gradient(#232d2b, rgb(35 45 43 / 0)); pointer-events: none; }
-  .shelves section + section { margin-top: 34px; }
+  .shelves {
+    --lift: 18px; --can: 136px; --rail: 60px;
+    position: absolute; inset: 0;
+    padding: calc(14px + var(--under)) 16px 0;
+    scroll-padding: calc(10px + var(--under)) 0 var(--covered); scrollbar-width: none;
+    /* nahoře se police ztrácejí pod sklem se záložkami */
+    -webkit-mask-image: linear-gradient(transparent calc(6px + var(--bar)), #000 calc(30px + var(--bar)));
+    mask-image: linear-gradient(transparent calc(6px + var(--bar)), #000 calc(30px + var(--bar)));
+  }
+  .shelves section + section { margin-top: 26px; }
   .shelves.arriving > :nth-child(n + 3) { display: none; }
-  .shelves section > header { padding: 8px 16px 12px; }
-  .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 6px; border-radius: 0; }
-  /* naposledy pité v jedné řadě, zbytek se odsune do strany */
-  .recent .shelf { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100vw - 12px) / 3.35); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .can { scroll-margin: 60px 0 40px; }
-  .can .tag { padding: 3px 1px 0; }
-  .can .tag span { padding: 3px 5px 4px; font-size: 15px; }
+  .shelf { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+  /* naposledy pité jsou větší a v jedné řadě, zbytek se odsune do strany */
+  .recent .shelf { --lift: 20px; --can: 164px; --rail: 50px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100vw - 48px) / 3.4); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  /* dole tolik, ať jméno nezakryje ani plechovka, která kouká z karty */
+  .can { scroll-margin: 46px 0 52px; }
   .can:active img { scale: .95; }
-  .missing { padding: 28px 16px 6px; }
+  /* místo za poslední policí, ať jde dojet i nad kartu; okraj polic by na nízkém displeji s klávesnicí přetekl z okna */
+  .missing { --covered: inherit; padding-top: 28px; margin-bottom: calc(40px + var(--safe-b) + var(--covered)); }
   .missing .link { padding: 10px 0; }
 
-  /* spodní panel: vyjede, až když je co zapsat */
+  /* Karta vybrané plechovky plave dole jako lišta a vyjede, až když je co zapsat. */
   .fridge:not(.chosen) :is(.stage, .backdrop) { display: none; }
   .fridge.chosen :is(.stage, .backdrop) { animation: panel .44s cubic-bezier(.32, .72, 0, 1); }
-  @keyframes panel { from { translate: 0 100%; } }
-  .backdrop, .stage { grid-area: stage; margin-top: -22px; }
-  .backdrop {
-    z-index: 4;
-    overflow: visible;
-    border-radius: 22px 22px 0 0;
-    background: #12191c;
-    box-shadow: 0 -14px 34px rgb(0 0 0 / .6);
-  }
-  .backdrop i { background: linear-gradient(color-mix(in oklab, var(--tone) 44%, #12191c), color-mix(in oklab, var(--tone) 14%, #0d1214)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28); }
-  /* sprcha při otevření plechovky potřebuje místo i nad panelem */
-  .backdrop canvas { inset: auto 0 0; height: calc(100% + 170px); pointer-events: none; }
-  .stage { z-index: 5; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 20px; padding: 20px 16px calc(18px + var(--safe-b)); }
-  .show { grid-row: 1 / 4; align-self: end; height: 196px; margin: -44px 0 0; }
+  @keyframes panel { from { translate: 0 calc(100% + 70px); } }
+  .backdrop, .stage { grid-area: stage; margin: 0 10px max(10px, var(--safe-b) - 12px); }
+  .backdrop { z-index: 4; overflow: visible; border-radius: 40px; box-shadow: 0 -8px 44px rgb(0 0 0 / .6), 0 12px 30px rgb(0 0 0 / .5); }
+  .backdrop i { background: linear-gradient(90deg, color-mix(in oklab, var(--tone) 50%, #0d1214), color-mix(in oklab, var(--tone) 26%, #12191b) 46%, color-mix(in oklab, var(--tone) 13%, #141b1d)); }
+  /* sprcha při otevření plechovky potřebuje místo i nad kartou */
+  .backdrop canvas { inset: auto 0 0; height: calc(100% + 190px); border-radius: 0 0 40px 40px; pointer-events: none; }
+  .stage { z-index: 5; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 0 18px; padding: 20px 16px 12px 20px; }
+  .show { grid-row: 1 / 4; align-self: end; height: 232px; margin: -84px 0 0; }
   .show::before { width: 110px; height: 18px; bottom: -8px; }
-  .show img { max-width: 100%; }
-  .picked { min-height: 0; margin-bottom: 4px; font-size: 25px; text-align: left; }
+  .show img { max-width: none; }
+  .picked { min-height: 0; margin-bottom: 4px; font-size: 26px; text-align: left; }
   .gain { margin-bottom: 14px; font-size: 15px; line-height: 1.3; text-align: left; }
   .price { position: relative; min-width: 0; }
-  .price label { position: absolute; z-index: 1; left: 15px; margin: 0; font-size: 16px; line-height: 50px; }
+  .price label { position: absolute; z-index: 1; left: 16px; margin: 0; font-size: 16px; line-height: 50px; }
   .price label span { display: none; }
-  .price-field { width: 100%; height: 50px; padding-right: 15px; }
+  .price-field { width: 100%; height: 50px; padding-right: 16px; border-radius: 16px; }
   .price-field input { padding: 0 8px 0 60px; text-align: right; }
   .price-field input::placeholder { color: var(--ink-3); opacity: 1; }
-  .price-row { gap: 10px; }
-  .chips { flex-wrap: nowrap; width: 100%; margin-right: -16px; overflow-x: auto; scrollbar-width: none; }
-  .chip { flex: none; height: 44px; padding: 0 15px; border-radius: 22px; }
-  .stage .btn.go { grid-column: 1 / -1; min-height: 58px; margin-top: 20px; }
+  .price-row { gap: 8px; }
+  .chips { flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: 22px; }
+  .chip { flex: 1 0 auto; height: 44px; padding: 0 12px; border-radius: 22px; }
+  .stage .btn.go { grid-column: 1 / -1; width: auto; margin: 16px -4px 0 -10px; }
 }
 
 /* s vysunutou klávesnicí zbývá jen půlka displeje, tak ať je vidět cena a tlačítko */
 @media (max-width: 760px) and (max-height: 600px) {
-  .fridge.chosen .tabs { display: none; }
+  .fridge.chosen { --under: var(--bar); }
+  .fridge.chosen .tab-bar { display: none; }
 }
 @media (max-width: 760px) and (max-height: 520px) {
-  .fridge.chosen :is(.date-pick, .tabs) { display: none; }
-  .stage { padding-top: 14px; padding-bottom: calc(12px + var(--safe-b)); }
+  .fridge.chosen { --bar: calc(56px + env(safe-area-inset-top)); --under: var(--bar); }
+  .fridge.chosen :is(.date-pick, .tab-bar) { display: none; }
+  .stage { padding-top: 14px; }
   .stage .btn.go { margin-top: 12px; }
 }
-.kb .fridge.chosen :is(.date-pick, .tabs) { display: none; }
-.kb .fridge .stage { padding-top: 14px; padding-bottom: 12px; }
+.kb .fridge.chosen { --bar: calc(56px + env(safe-area-inset-top)); --under: var(--bar); }
+.kb .fridge.chosen :is(.date-pick, .tab-bar) { display: none; }
+.kb .fridge :is(.stage, .backdrop) { margin-bottom: 8px; }
+.kb .fridge .stage { padding-top: 14px; }
 .kb .fridge .stage .btn.go { margin-top: 12px; }
 
-/* nižší telefony: menší plechovky, ať je vybraná vidět i nad panelem */
+/* nižší telefony: menší plechovky, ať je vybraná vidět i nad kartou */
 @media (max-width: 760px) and (max-height: 720px) {
-  .shelves { --lift: 18px; --can: 118px; --rail: 40px; }
-  .shelves section + section { margin-top: 26px; }
-  .can { scroll-margin: 6px 0 28px; }
-  .can .tag span { font-size: 14px; }
-  .fridge-head { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; }
-  .fridge-head h2 { font-size: 25px; line-height: 29px; }
-  .date-pick { height: 42px; margin-top: 7px; }
-  .tabs { padding-top: 11px; padding-bottom: 6px; }
-  .stage { padding-top: 15px; padding-bottom: calc(14px + var(--safe-b)); }
-  .show { height: 176px; margin-top: -30px; }
+  .fridge { --bar: calc(90px + env(safe-area-inset-top)); }
+  .fridge-head { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .fridge-head h2 { font-size: 42px; line-height: 38px; }
+  .fridge .close { top: calc(6px + env(safe-area-inset-top)); }
+  .shelves { --lift: 16px; --can: 116px; --rail: 58px; }
+  .recent .shelf { --lift: 18px; --can: 132px; --rail: 48px; }
+  .shelves section + section { margin-top: 22px; }
+  .can { scroll-margin: 6px 0 8px; }
+  .can .tag span { font-size: 15.5px; }
+  .stage { padding-top: 15px; }
+  .show { height: 216px; margin-top: -76px; }
   .gain { margin-bottom: 9px; }
   .price-row { gap: 8px; }
-  .stage .btn.go { min-height: 54px; margin-top: 13px; }
+  .stage .btn.go { min-height: 54px; margin-top: 12px; }
 }
 
 /* úzké telefony */
+@media (max-width: 400px) {
+  .can .tag .long { font-size: 13.8px; letter-spacing: -.02em; }
+  .tabs.many:not(.over) button { min-width: 42px; padding: 0 4px; }
+}
+@media (max-width: 380px) { .tabs.many:not(.over) button { min-width: 40px; padding: 0 3px; font-size: 14px; } }
 @media (max-width: 374px) {
+  .tabs.many:not(.over) button { font-size: 13.5px; }
   .duel p { flex-direction: column; align-items: flex-start; gap: 3px; }
   .duel p + p { flex-direction: column-reverse; align-items: flex-end; }
   :root { --dock-gap: 7px; --dock-side: 12px; }
   .top-actions { --word: 10px; }
-  .tabs button { padding: 0 6px; font-size: 15px; }
-  .can .tag span { padding: 3px 4px 4px; font-size: 14px; }
+  .tabs button { padding: 0 5px; font-size: 14.5px; }
+  .can .tag span { font-size: 15px; }
 }
 @media (max-width: 350px) {
   .month-nav { gap: 2px; }
@@ -1191,11 +1245,10 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
   .month-nav .btn.quiet { min-height: 44px; padding: 0 7px; }
   :root { --dock: 58px; --plus: 56px; --dock-gap: 6px; --dock-side: 8px; }
   .top-actions { --word: 9.2px; --dock-icon: 24px; --dock-air: 1px; }
-  .can .tag span { padding: 3px 2px 4px; font-size: 13.5px; }
-  .tabs { padding-inline: 6px; }
   .tabs button { min-width: 44px; padding: 0 3px; font-size: 14px; }
-  .stage { grid-template-columns: 78px minmax(0, 1fr); gap: 0 14px; }
-  .show { height: 176px; }
+  .stage { grid-template-columns: 74px minmax(0, 1fr); gap: 0 14px; padding-left: 16px; }
+  .show { height: 184px; }
+  .chip { padding: 0 9px; font-size: 14px; }
   .price-field input::placeholder { color: transparent; }
 }
 

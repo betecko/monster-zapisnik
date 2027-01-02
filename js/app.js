@@ -4,7 +4,7 @@
   // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
   // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
   // když na sobě ty tři soubory závisí.
-  window.VERZE = '12';
+  window.VERZE = '13';
   try {
     if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
       sessionStorage.setItem('znovu', 'ano');
@@ -150,7 +150,8 @@
     const { translate, opacity } = getComputedStyle(dialog), from = translate === 'none' ? '0 0' : translate;
     const slides = dialog.matches('.sheet, .fridge'), low = slides && onPhone.matches;
     dialog.classList.add('leaving');
-    const move = dialog.animate(low ? [{ translate: from }, { translate: '0 100%' }] : [{ translate: from, opacity }, { translate: slides ? '0 26px' : from, opacity: 0 }], { duration: low ? 300 : 200, easing: GLIDE, fill: 'forwards' });
+    // lednice je na telefonu průhledná a její části odjíždějí každá po svém (viz .fridge.leaving), tady se jen odměří čas
+    const move = dialog.animate(low && dialog.matches('.fridge') ? [] : low ? [{ translate: from }, { translate: '0 100%' }] : [{ translate: from, opacity }, { translate: slides ? '0 26px' : from, opacity: 0 }], { duration: low ? 300 : 200, easing: GLIDE, fill: 'forwards' });
     leaving.set(dialog, move);
     move.onfinish = () => gone(dialog);
   }
@@ -315,8 +316,11 @@
 
   // Celá stránka svítí barvou příchutě, která v měsíci vede.
   let toneNow = null;
-  function paintTone() {
-    const top = rankingOf(inMonth(view))[0], tone = top ? flavor(top[0]).tone : '#a5dc1e';
+  function monthTone() {
+    const top = rankingOf(inMonth(view))[0];
+    return top ? flavor(top[0]).tone : '#a5dc1e';
+  }
+  function paintTone(tone = monthTone()) {
     if (tone === toneNow) return;
     toneNow = tone;
     document.querySelectorAll('.aura').forEach(aura => crossfade(aura, tone));
@@ -1342,19 +1346,31 @@
     endTabPour();
     renderShelves();
     pick(draft.flavorId, false);
+    // dokud police přijíždějí, stačí ty, které jsou vidět; zbytek dole se postaví hned po dojezdu
+    clearTimeout(filling);
+    $('shelves').classList.toggle('arriving', !draft.flavorId && !isCalm());
     showDialog('add-dialog');
     fitTabs();
     fizz.start();
-    // dokud okno přijíždí, stačí police, které jsou vidět; zbytek dole se postaví hned po dojezdu
-    clearTimeout(filling);
-    $('shelves').classList.toggle('arriving', !draft.flavorId && !isCalm());
-    filling = setTimeout(() => $('shelves').classList.remove('arriving'), 480);
+    filling = setTimeout(() => $('shelves').classList.remove('arriving'), 560);
     $('shelves').scrollTop = 0;
     $('shelves').querySelectorAll('.recent .shelf').forEach(row => { row.scrollLeft = 0; });
     $('tabs').scrollLeft = 0;
     if (draft.flavorId) $('shelves').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' });
   }
-  $('add-dialog').addEventListener('close', () => { fizz.stop(); $('show').classList.remove('opened'); });
+  // Na telefonu je za lednicí záře stránky. Přebarví se podle vybrané plechovky, ale až plechovka dosedne do karty: tak
+  // velká plocha by se jinak překreslovala zrovna při jejím letu. Barva měsíce se vrátí po zavření.
+  let glowing = 0;
+  function glow(tone, wait) {
+    clearTimeout(glowing);
+    if (onPhone.matches) glowing = setTimeout(() => paintTone(tone), isCalm() ? 0 : wait);
+  }
+  $('add-dialog').addEventListener('close', () => {
+    fizz.stop();
+    $('show').classList.remove('opened');
+    clearTimeout(glowing);
+    paintTone();
+  });
   addEventListener('resize', () => { fizz.resize(); unlockFizz.resize(); });
 
   function setDraftDate(key) {
@@ -1398,17 +1414,34 @@
   }
   addEventListener('resize', fitTabs);
   function openShelf(key) {
-    const picked = () => $('tabs').querySelector('[aria-pressed="true"]'), was = picked();
+    const picked = () => $('tabs').querySelector('[aria-pressed="true"]'), was = picked(), order = [...$('tabs').children];
     shelfFilter = key;
+    $('shelves').classList.remove('arriving');
     renderShelves();
     $('shelves').scrollTop = 0;
     pourTab(was, picked());
+    // u Red Bullů svítí v lednici modře, dokud barvu neurčí vybraná plechovka
+    if (!draft.flavorId) glow(key === 'redbull' ? '#2f6bff' : undefined, 260);
+    stock(Math.sign(order.indexOf(picked()) - order.indexOf(was)));
     picked().scrollIntoView({ block: 'nearest', inline: 'center', behavior: isCalm() ? 'auto' : 'smooth' });
   }
 
-  // Bílá bublinka se mezi záložkami přelévá stejně jako zvýraznění ve spodní liště. Názvy jsou ale různě dlouhé a písmo
-  // v ní je tmavé, proto se nenatahuje: jsou to dvě okna v sobě, vnější drží levý okraj a vnitřní pravý, a v nich leží
-  // druhá, tmavá vrstva názvů, která stojí na místě. V klidu nic z toho není, svítí samo vybrané tlačítko.
+  // Jiná polička přijede z té strany, kam se přelila bublinka, a plechovky na ni jedna po druhé dosednou.
+  function stock(way) {
+    if (!way || isCalm()) return;
+    const box = $('shelves').getBoundingClientRect(), pace = { duration: 340, easing: GLIDE, fill: 'backwards' };
+    [...$('shelves').children].slice(0, 3).forEach((el, i) => el.animate([{ opacity: 0, translate: `${way * 34}px 0` }, { opacity: 1, translate: '0 0' }], { ...pace, delay: i * 50 }));
+    [...$('shelves').querySelectorAll('.can')].slice(0, 16).forEach(el => {
+      const at = el.getBoundingClientRect();
+      if (at.top > box.bottom || at.left > box.right) return;
+      const from = way > 0 ? at.left - box.left : box.right - at.right;
+      el.querySelector('img').animate([{ translate: '0 -22px' }, { translate: '0 0' }], { duration: 420, delay: from * .32 + (at.top - box.top) * .12, easing: 'cubic-bezier(.3, 1.7, .5, 1)', fill: 'backwards' });
+    });
+  }
+
+  // Bublinka se mezi záložkami přelévá stejně jako zvýraznění ve spodní liště. Názvy jsou ale různě dlouhé, proto se
+  // nenatahuje: jsou to dvě okna v sobě, vnější drží levý okraj a vnitřní pravý, a v nich leží druhá, zelená vrstva názvů,
+  // která stojí na místě. V klidu nic z toho není, svítí samo vybrané tlačítko.
   let tabPour = null;
   function endTabPour() {
     tabPour?.box.remove();
@@ -1475,8 +1508,6 @@
     const drunk = new Map(rankingOf(entries));
 
     renderTabs(['all', ...groups.map(([key]) => key).filter(key => TABS[key])]);
-    // u Red Bullů svítí v lednici modře
-    $('add-dialog').dataset.shelf = shelfFilter;
     const look = JSON.stringify([shelfFilter, [...broken], groups.map(([key, title, list]) => [key, title, list.map(f => [f.id, f.name, f.tone, f.src.length, f.src.slice(-60), f.from, drunk.get(f.id)])])]);
     if (look === shelved) return;
     shelved = look;
@@ -1487,22 +1518,32 @@
         h('div', { class: 'shelf' }, list.map(f => h('button', {
           type: 'button', class: 'can', 'data-id': f.id, style: `--tone:${f.tone}`,
           'aria-pressed': String(f.id === chosen), onclick: e => {
-            pick(f.id);
+            pick(f.id, true, e.currentTarget.querySelector('img'));
             // na mobilu vyjede spodní panel, tak ať vybranou plechovku nezakryje; když je místa málo, přednost má popisek
             const el = e.currentTarget, low = el.getBoundingClientRect().bottom + parseFloat(getComputedStyle(el).scrollMarginBottom) > $('shelves').getBoundingClientRect().bottom - parseFloat(getComputedStyle($('shelves')).scrollPaddingBottom);
             el.scrollIntoView({ block: low ? 'end' : 'nearest', behavior: isCalm() ? 'auto' : 'smooth' });
           },
         },
-          h('span', { class: 'stand' }, can(f), key !== 'recent' && drunk.has(f.id) && h('span', { class: 'times' }, `${drunk.get(f.id)}×`), f.from && h('span', { class: 'from', 'aria-hidden': 'true' }, COUNTRY[f.from.split(',')[0]])),
-          h('span', { class: 'tag' }, h('span', {}, f.name)),
+          h('span', { class: 'stand' }, can(f), h('span', { class: 'shelf-tag' }, f.from && h('span', { class: 'from', 'aria-hidden': 'true' }, COUNTRY[f.from.split(',')[0]]), key !== 'recent' && drunk.has(f.id) && h('span', { class: 'times' }, `${drunk.get(f.id)}×`))),
+          h('span', { class: 'tag' }, h('span', { class: f.name.length > 19 ? 'long' : null }, f.name)),
         ))),
       )),
       h('p', { class: 'missing' }, 'Chybí ti tu nějaká? ', h('button', { type: 'button', class: 'link', onclick: () => openFlavor(null, id => { shelfFilter = 'all'; renderShelves(); pick(id); }) }, 'Přidej ji')),
     );
   }
 
-  function pick(id, animate = true) {
-    const changed = draft.flavorId !== id;
+  // Vybraná plechovka přeletí z police obloukem do karty. Karta se při první volbě sama teprve vysouvá, tak se její cesta
+  // od letu odečte a obojí dosedne najednou.
+  function fly(img, from) {
+    const stage = document.querySelector('.stage'), to = img.getBoundingClientRect();
+    const late = stage.getBoundingClientRect().top - $('add-form').getBoundingClientRect().top - stage.offsetTop;
+    const x = from.left + from.width / 2 - to.left - to.width / 2, y = from.bottom - to.bottom;
+    img.animate([{ transform: `translate(${x}px, ${y}px) scale(${from.height / to.height})` }, { transform: 'none' }], { duration: 440, easing: GLIDE });
+    img.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `0 ${late > 1 ? -26 : -34}px`, rotate: `${x > 0 ? 8 : -8}deg`, offset: .34 }, { translate: '0 0', rotate: '0deg', offset: .8 }, { translate: '0 0', rotate: '0deg' }], { duration: 480, easing: 'ease-in-out' });
+  }
+
+  function pick(id, animate = true, origin = null) {
+    const changed = draft.flavorId !== id, from = origin?.getBoundingClientRect();
     draft.flavorId = id;
     $('shelves').querySelectorAll('.can').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
     const f = id && flavor(id);
@@ -1515,6 +1556,7 @@
       (onPhone.matches ? $('show') : $('add-dialog')).style.setProperty('--tone', tone);
       crossfade(document.querySelector('.backdrop'), tone);
     }
+    if (f) glow(f.tone, animate ? 430 : 0);
     fizz.tint(f ? f.tone : '#a5dc1e');
     // na mobilu je panel s bublinkami do první volby schovaný, takže ještě nezná svou velikost
     if (first && $('add-dialog').open) { fizz.stop(); fizz.start(); }
@@ -1522,12 +1564,17 @@
     $('picked').replaceChildren(f ? f.name : 'Vyber plechovku z lednice', ...(about ? [' ', h('small', {}, about)] : []));
     renderGain();
     $('add-save').disabled = !f;
+    $('add-save').classList.remove('done');
     $('add-save').textContent = f ? (draft.id ? 'Uložit změny' : 'Zapsat') : 'Zapsat';
     fitPanel();
     if (f && (changed || !animate)) {
       const img = can(f);
       $('show').replaceChildren(img);
-      if (animate && !isCalm()) {
+      const moves = animate && !isCalm();
+      // v kartě, která už je otevřená, se vymění i popis
+      if (moves && !first) [$('picked'), $('gain')].forEach((el, i) => el.animate([{ opacity: 0, translate: '14px 0' }, { opacity: 1, translate: '0 0' }], { duration: 320, delay: 40 * i, easing: GLIDE, fill: 'backwards' }));
+      if (moves && from?.height && img.offsetHeight) fly(img, from);
+      else if (moves) {
         img.animate([
           { transform: 'translateY(46px) scale(.72) rotate(-9deg)', opacity: 0 },
           { transform: 'translateY(-10px) scale(1.04) rotate(2deg)', opacity: 1, offset: .6 },
@@ -1545,7 +1592,10 @@
   }
 
   // Na telefonu leží panel s cenou přes police, tak aby za něj šlo dojet: police mají dole o jeho výšku víc místa.
-  function fitPanel() { $('shelves').style.setProperty('--covered', `${onPhone.matches ? Math.max(0, document.querySelector('.stage').offsetHeight - 22) : 0}px`); }
+  function fitPanel() {
+    const stage = document.querySelector('.stage');
+    $('shelves').style.setProperty('--covered', `${onPhone.matches && stage.offsetHeight ? $('add-form').offsetHeight - stage.offsetTop : 0}px`);
+  }
   new ResizeObserver(fitPanel).observe(document.querySelector('.stage'));
 
   // Plechovka se lehce natáčí za myší.
@@ -1600,7 +1650,11 @@
     $('add-save').disabled = true;
     const ok = await guard(async () => { await Db.put('entries', entry); await reload(); });
     if (!ok) { $('add-save').disabled = false; return; }
-    if (isNew) await popOpen();
+    if (isNew) {
+      $('add-save').classList.add('done');
+      $('add-save').textContent = 'Zapsáno';
+      await popOpen();
+    }
     openDialogs().forEach(d => d.close());
     justAdded = isNew ? entry.id : null;
     const xp = prog.xp;
@@ -2008,7 +2062,8 @@
     if (file) night.sent = null;
     remember(AUTO_KEY, on ? 'ano' : 'ne');
     if (on) { await nightly(true); navigator.storage?.persist?.().catch(() => {}); }
-    renderBackup(true);
+    // iPhone ještě zasouvá nabídku na uložení, tak ať je východ měsíce vidět celý
+    renderBackup(true, on && !file && isApple ? 400 : 0);
     if (file) keep('soubor', file); else Backup.remove('soubor').catch(() => {});
     toFile();
   });
@@ -2039,22 +2094,39 @@
   }
   $('auto-go').addEventListener('click', () => (night.trouble ? fixFile() : openRestore()));
 
-  // moving = právě se přepnul přepínač, karta se má plynule roztáhnout nebo stáhnout. Při zapnutí se ale nejdřív
-  // dobarví měsíc (.rising) a noc padne, až když je v úplňku.
+  // Hvězdy na kartě: kde leží (v procentech), jak jsou velké a co umí. Rozsvítí se, až k nim noc od měsíce doputuje.
+  $('night-sky').append(...[
+    [24, 8, 1.6], [33, 5, 1.1], [45, 10, 1.5, 'blink'], [57, 5, 1.1], [66, 11, 2, 'blink'], [76.5, 8, 12, 'big'], [88, 12, 1.3], [96.5, 6, 1.6, 'blink'],
+    [97, 45, 1.3], [78, 52, 8, 'big blink'], [91, 55, 1.2], [61, 53, 1.5], [48, 55, 1.1, 'blink'], [33, 53, 1.6], [4, 10, 1.2], [3, 57, 1.5, 'blink'],
+    [12, 93, 1.2], [30, 95, 1.6, 'blink'], [52, 94, 1.2], [70, 92, 1.8, 'blink'], [97, 92, 1.3],
+  ].map(([x, y, size, kind], i) => h('i', { class: kind, style: `left:${x}%;top:${y}%;--s:${size}px;--o:${[.95, .7, .85][i % 3]};--d:${Math.round(60 + 1.35 * Math.hypot((x - 12) * 3.7, (y - 29) * 1.5))}ms;--t:${1.7 + i * .37 % 1.6}s` })), h('b'));
+
+  // moving = právě se přepnul přepínač, karta se má plynule roztáhnout nebo stáhnout. Při zapnutí z měsíce nejdřív
+  // sjede stín (.rising) a noc se od něj rozlije, až když je skoro v úplňku.
   let rising = 0;
-  function renderBackup(moving = false) {
+  function renderBackup(moving = false, wait = 0) {
     const { on, copy, file, sent, trouble } = night, card = $('night'), foot = $('auto-foot'), glide = moving && !isCalm();
     if (moving === true) {
       clearTimeout(rising);
-      rising = on && glide ? setTimeout(() => { rising = 0; renderBackup('night'); }, 1490) : 0;
-      card.classList.toggle('rising', rising > 0);
+      rising = 0;
+      card.classList.remove('rising');
+      if (on && glide) rising = setTimeout(() => {
+        card.classList.add('rising');
+        rising = setTimeout(() => { rising = 0; renderBackup('night'); }, 640);
+      }, wait);
     }
     if (rising) return;
+    const row = card.querySelector('.set-row'), words = card.querySelector('.set-text'), high = words.offsetTop;
+    // popis se zapnutím zkrátí, tak ať řádek drží výšku a měsíc neposkočí
+    if (glide) row.style.minHeight = on ? `${row.offsetHeight}px` : '';
     const below = glide ? [...$('settings').children].slice([...$('settings').children].indexOf(card) + 1).filter(el => el.offsetParent) : [];
+    card.style.paddingBottom = card.style.marginBottom = '';
+    foot.classList.remove('leaving');
     const was = below.map(el => el.offsetTop), tall = card.offsetHeight;
     $('auto').checked = on;
     card.classList.toggle('on', on);
     card.classList.remove('rising');
+    if (moving === 'night') card.querySelector('.moon-ring').animate([{ opacity: 1, scale: .94 }, { opacity: 0, scale: 2.7 }], { duration: 720, easing: 'cubic-bezier(.2, .6, .4, 1)' });
     $('auto-note').textContent = !on ? `Hned uloží soubor a\u00a0každý den ve\u00a03\u00a0ráno ${isApple ? 'připraví nový' : 'ho obnoví'}.` : file ? `Každý den ve\u00a03\u00a0ráno do ${file.name}` : 'Každý den ve\u00a03\u00a0ráno.';
     foot.hidden = !on;
     $('auto-last').textContent = trouble === 'ask' ? 'Do souboru teď nesmím psát, povol to prosím znovu.' : trouble ? 'Do souboru se nepovedlo zapsat. Vyber ho prosím znovu.'
@@ -2070,7 +2142,26 @@
     $('import-note').textContent = entries.length ? 'Přidá se k\u00a0tomu, co tu už máš.' : 'Vrátí všechno, co v\u00a0ní je.';
     if (!glide) return;
     const by = card.offsetHeight - tall, pace = { duration: 320, easing: GLIDE };
-    if (by > 0) { card.animate([{ clipPath: `inset(0 0 ${by}px round 22px)` }, { clipPath: 'inset(0 0 0 round 22px)' }], pace); foot.animate([{ opacity: 0 }, { opacity: 1 }], pace); }
+    const open = { clipPath: 'inset(0 0 0 round 22px)' }, shut = { clipPath: `inset(0 0 ${Math.abs(by)}px round 22px)` };
+    if (by > 0) { card.animate([shut, open], pace); foot.animate([{ opacity: 0 }, { opacity: 1 }], pace); }
+    if (by < 0) {
+      // o kolik je karta nižší, o to zůstane dole natažená, než ji stáhne ořez; okolí s tím už nepočítá
+      Object.assign(card.style, { paddingBottom: `${-by}px`, marginBottom: `${by}px` });
+      foot.style.setProperty('--foot', `${row.offsetHeight}px`);
+      foot.classList.add('leaving');
+      foot.hidden = false;
+      foot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, fill: 'forwards' });
+      card.animate([open, shut], pace).onfinish = () => {
+        if (!foot.classList.contains('leaving')) return;
+        card.style.paddingBottom = card.style.marginBottom = '';
+        foot.classList.remove('leaving');
+        foot.hidden = true;
+        foot.getAnimations().forEach(a => a.cancel());
+      };
+    }
+    const sunk = high - words.offsetTop;
+    if (sunk) words.animate([{ translate: `0 ${sunk}px` }, { translate: '0 0' }], pace);
+    $('auto-note').animate([{ opacity: 0 }, { opacity: 1 }], pace);
     below.forEach((el, i) => { const from = was[i] - el.offsetTop; if (from) el.animate([{ translate: `0 ${from}px` }, { translate: '0 0' }], pace); });
   }
 
