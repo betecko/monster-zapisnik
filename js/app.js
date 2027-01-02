@@ -4,7 +4,7 @@
   // Co po updatu na slabém signálu nedorazí do tří vteřin, vezme se ze starší kopie (sw.js). Stránka, styly a skript by
   // se pak potkaly každý z jiné verze. Jedno načtení znovu to srovná. Číslo je i v index.html a css/style.css a zvedá se,
   // když na sobě ty tři soubory závisí.
-  window.VERZE = '14';
+  window.VERZE = '15';
   try {
     if (document.documentElement.dataset.verze !== window.VERZE && !sessionStorage.getItem('znovu')) {
       sessionStorage.setItem('znovu', 'ano');
@@ -148,16 +148,18 @@
     if (isCalm() || atOnce) { gone(dialog); return; }
     // okno může být zrovna napůl otevřené nebo stažené prstem, odjíždí odtamtud
     const { translate, opacity } = getComputedStyle(dialog), from = translate === 'none' ? '0 0' : translate;
-    const slides = dialog.matches('.sheet, .fridge'), low = slides && onPhone.matches;
+    const slides = dialog.matches('.sheet, .fridge'), low = slides && onPhone.matches && !dialog.matches('.handing');
+    const away = dialog.matches('.card') ? '0 calc(100% + 150px)' : '0 100%';
     dialog.classList.add('leaving');
     // lednice je na telefonu průhledná a její části odjíždějí každá po svém (viz .fridge.leaving), tady se jen odměří čas
-    const move = dialog.animate(low && dialog.matches('.fridge') ? [] : low ? [{ translate: from }, { translate: '0 100%' }] : [{ translate: from, opacity }, { translate: slides ? '0 26px' : from, opacity: 0 }], { duration: low ? 300 : 200, easing: GLIDE, fill: 'forwards' });
+    const move = dialog.animate(low && dialog.matches('.fridge') ? [] : low ? [{ translate: from }, { translate: away }] : [{ translate: from, opacity }, { translate: slides ? '0 26px' : from, opacity: 0 }], { duration: low ? 300 : 200, easing: GLIDE, fill: 'forwards' });
     leaving.set(dialog, move);
     move.onfinish = () => gone(dialog);
+    dialog.dispatchEvent(new Event('leave'));
   }
   function gone(dialog) {
     HTMLDialogElement.prototype.close.call(dialog);
-    dialog.classList.remove('leaving');
+    dialog.classList.remove('leaving', 'handing');
     dialog.style.translate = '';
     const move = leaving.get(dialog);
     leaving.delete(dialog);
@@ -556,10 +558,10 @@
     el.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
   }
 
-  // Okna vysunutá zespodu jdou stáhnout dolů za horní okraj. Když se nedotáhnou, dojedou zpátky.
+  // Okna vysunutá zespodu jdou stáhnout dolů za horní okraj, karta odkudkoli. Když se nedotáhnou, dojedou zpátky.
   document.querySelectorAll('.sheet').forEach(sheet => {
     let start = null;
-    swipe(sheet.querySelector('.sheet-head'), {
+    swipe(sheet.querySelector('.card-in, .sheet-head'), {
       axis: 'y',
       onMove: px => { start ??= px; sheet.style.translate = px > start ? `0 ${(px - start).toFixed(1)}px` : ''; },
       onEnd: (way, speed) => {
@@ -756,7 +758,7 @@
       h('header', {}, h('h2', {}, `Co se pilo v ${MONTHS_IN[month.m]}`), h('span', {}, `${ranking.length} ${plural(ranking.length, 'příchuť', 'příchutě', 'příchutí')}`)),
       h('ul', {}, ranking.map(([id, n]) => {
         const f = flavor(id);
-        return h('li', {}, h('button', { type: 'button', class: 'sip', style: `--tone:${f.tone}`, onclick: () => openTaste(id) },
+        return h('li', {}, h('button', { type: 'button', class: 'sip', style: `--tone:${f.tone}`, onclick: e => openTaste(id, e.currentTarget.querySelector('img'), month) },
           can(f),
           h('b', {}, f.name),
           h('strong', {}, `${n}×`),
@@ -770,10 +772,13 @@
 
   // Kdy se příchuť v měsíci pila: úplně poprvé, vyjmenované dny, nebo při víc dnech jen ten poslední
   function whenDrunk(id, list) {
-    const days = [...new Set(list.filter(e => e.flavorId === id).map(e => e.date))], last = fmtDate.format(dateOf(days[days.length - 1]));
+    const days = [...new Set(list.filter(e => e.flavorId === id).map(e => e.date))];
     if (entries.find(e => e.flavorId === id).date === days[0]) return [h('em', {}, 'Poprvé'), ` ${fmtDate.format(dateOf(days[0]))}`];
-    if (days.length > 3) return `Naposledy ${last}`;
-    const before = days.slice(0, -1).map(d => `${Number(d.slice(8))}.`);
+    return days.length > 3 ? `Naposledy ${fmtDate.format(dateOf(days[days.length - 1]))}` : listDays(days);
+  }
+  // „4., 6. a 26. prosince“
+  function listDays(days) {
+    const last = fmtDate.format(dateOf(days[days.length - 1])), before = days.slice(0, -1).map(d => `${Number(d.slice(8))}.`);
     return before.length ? `${before.join(', ')} a\u00a0${last}` : last;
   }
 
@@ -876,7 +881,7 @@
     const bulls = pieces.filter(f => f.brand === 'redbull' && (on || prog.byFlavor.has(f.id)));
     const piece = f => {
       const have = prog.byFlavor.get(f.id);
-      return h('button', { type: 'button', class: have ? 'have' : null, style: `--tone:${f.tone}`, 'aria-label': `${f.name}: ${have ? `${have.n}×` : 'zatím neochutnaná'}`, onclick: () => openTaste(f.id) }, can(f));
+      return h('button', { type: 'button', class: have ? 'have' : null, style: `--tone:${f.tone}`, 'aria-label': `${f.name}: ${have ? `${have.n}×` : 'zatím neochutnaná'}`, onclick: e => openTaste(f.id, e.currentTarget.querySelector('img')) }, can(f));
     };
     const abroad = allFlavors().filter(f => f.from), tasted = abroad.filter(f => prog.byFlavor.has(f.id));
     $('progress').replaceChildren(h('div', { class: 'col' },
@@ -910,8 +915,8 @@
 
       h('section', { class: 'badges' },
         h('header', {}, h('h2', {}, 'Víčka'), h('span', {}, `${done} z\u00a0${known.length}${found.length ? ` a\u00a0${found.length} ${plural(found.length, 'tajné', 'tajná', 'tajných')}` : ''}`)),
-        h('ul', {}, [...found, ...known.sort((a, b) => b.done - a.done || b.have / b.goal - a.have / a.goal)].map(b => h('li', {}, h('button', { type: 'button', class: b.done ? 'done' : null, onclick: () => openBadge(b) }, lid(b), h('span', {}, b.name), h('small', {}, b.done ? plus(b.xp) : wanted(b))))),
-          hidden.length > 0 && h('li', {}, h('button', { type: 'button', onclick: () => openSecrets(hidden) }, lid(MYSTERY), h('span', {}, 'Tajná víčka'), h('small', {}, `zbývá ${hidden.length}`))))),
+        h('ul', {}, [...found, ...known.sort((a, b) => b.done - a.done || b.have / b.goal - a.have / a.goal)].map(b => h('li', {}, h('button', { type: 'button', class: b.done ? 'done' : null, onclick: e => openBadge(b, e.currentTarget.querySelector('.lid')) }, lid(b), h('span', {}, b.name), h('small', {}, b.done ? plus(b.xp) : wanted(b))))),
+          hidden.length > 0 && h('li', {}, h('button', { type: 'button', onclick: e => openSecrets(hidden, e.currentTarget.querySelector('.lid')) }, lid(MYSTERY), h('span', {}, 'Tajná víčka'), h('small', {}, `zbývá ${hidden.length}`))))),
 
       h('details', { class: 'rules' }, h('summary', {}, 'Za co jsou XP'),
         h('dl', {}, [
@@ -925,41 +930,114 @@
     );
   }
 
-  function showInfo(title, body, addId) {
+  // ---------- Karta nad stránkou ----------
+
+  // Jedna karta pro plechovku, víčko i zálohu. Obrázek (pic) do ní přiletí z místa, na které se kleplo (from), a při zavření
+  // se tam zase vrátí. facts = dlaždice [popisek, hodnota], go = [popisek, akce] zeleného tlačítka.
+  const infoFizz = Fizz($('info-fizz'), isCalm);
+  let flown = null, homing = 0; // odkud obrázek odletěl a kde je v kartě, když je schovaná pod displejem (base)
+  function showInfo(title, { pic = null, body = [], facts = [], go = null, tone = '#8b979d', from = null }) {
+    landed();
+    const card = $('info-dialog'), start = from?.getBoundingClientRect();
+    card.style.setProperty('--tone', tone);
+    card.querySelector('.card-in').classList.toggle('plain', !pic);
     $('info-title').textContent = title;
-    $('info-body').replaceChildren(...body);
-    $('info-foot').hidden = !addId;
-    $('info-add').onclick = () => { $('info-dialog').close(); openAdd({ flavorId: addId }); };
+    $('info-body').replaceChildren(...[
+      pic && h('div', { class: 'info-pic' + (pic.matches('.lid') ? ' round' : ''), 'aria-hidden': 'true' }, pic),
+      h('div', { class: 'info-main' }, body),
+      facts.length > 0 && h('dl', { class: 'info-facts' }, facts.map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value)))),
+    ].filter(Boolean));
+    $('info-foot').hidden = !go;
+    if (go) [$('info-add').textContent, $('info-add').onclick] = go;
     showDialog('info-dialog');
+    infoFizz.stop();
+    infoFizz.tint(tone);
+    infoFizz.start();
+    if (!start?.height || isCalm() || !onPhone.matches) return;
+    flown = { from, pic, base: fly(pic, start, 26, 5) };
+    from.classList.add('flown');
   }
-  function openTaste(id) {
-    const f = flavor(id), have = prog.byFlavor.get(id);
-    const prices = entries.filter(e => e.flavorId === id && e.price !== null).map(e => e.price);
-    const caffeine = !f.custom && !f.missing && `${f.mg}\u00a0mg`;
-    const rows = have ? [
-      f.from && ['Odkud', f.from],
-      f.taste && ['Příchuť', f.taste],
-      caffeine && ['Kofein', caffeine],
-      ['Vypito celkem', `${have.n}×`],
-      ['Poprvé', fmtDayYear.format(dateOf(have.first))],
-      have.n > 1 && ['Naposledy', fmtDayYear.format(dateOf(have.last))],
-      prices.length && ['Průměrná cena', money(round2(prices.reduce((a, b) => a + b, 0) / prices.length))],
-    ].filter(Boolean) : [];
-    showInfo(f.name, [h('div', { class: 'info-can' + (have ? '' : ' missing'), style: `--tone:${f.tone}` }, can(f)),
-      have ? h('dl', {}, rows.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))) : h('div', {}, f.taste && h('p', {}, h('b', {}, capital(f.taste))), caffeine && h('p', {}, `Kofein: ${caffeine}`), h('p', {}, `Tuhle ve sbírce ještě nemáš. Za první ochutnání je ${plus(Progress.XP.taste)}.`))], f.missing ? null : id);
+  function landed() {
+    clearTimeout(homing);
+    flown?.from.classList.remove('flown');
+    flown = null;
   }
-  function openBadge(b) {
-    showInfo(b.name, [lid(b), h('div', {}, h('p', {}, b.text), b.done ? h('p', { class: 'ok' }, `${b.secret ? 'Tajné víčko' : 'Hotovo'}, ${plus(b.xp)}`) : [segments(b.goal > 14 ? Math.floor(b.have / b.goal * 10) : b.have, b.goal > 14 ? 10 : b.goal), h('p', {}, `${wanted(b)}, odměna ${plus(b.xp)}`)])]);
+  // Cesta zpátky. Karta mezitím sjíždí pod displej, takže se cíl počítá od místa, kde skončí. Těsně před koncem se obrázek
+  // prolne do toho na stránce, ať jeho záře nezmizí naráz.
+  $('info-dialog').addEventListener('leave', () => {
+    if (!flown || $('info-dialog').matches('.handing')) return;
+    const { from, pic, base } = flown, home = from.getBoundingClientRect(), now = pic.getBoundingClientRect();
+    // stránka se mezitím mohla překreslit
+    if (!home.height) return;
+    pic.getAnimations().forEach(a => a.cancel());
+    pic.animate([{ transform: placed(pic.getBoundingClientRect(), now) }, { transform: placed(base, home) }], { duration: 300, easing: GLIDE, fill: 'forwards' });
+    pic.animate([{}, { opacity: 0 }], { duration: 130, delay: 170, fill: 'forwards' });
+    homing = setTimeout(landed, 160);
+  });
+  $('info-dialog').addEventListener('close', () => { if (!$('info-dialog').open) { infoFizz.stop(); landed(); } });
+  addEventListener('resize', () => { infoFizz.resize(); landed(); });
+
+  // Zapsat: plechovka z karty přeletí rovnou do karty v lednici
+  function handOver(id) {
+    const card = $('info-dialog'), from = onPhone.matches && !isCalm() ? card.querySelector('.info-pic > *').getBoundingClientRect() : null;
+    card.classList.add('handing');
+    card.close();
+    openAdd({ flavorId: id, from });
+  }
+
+  const xp = n => h('span', { class: 'xp' }, plus(n));
+  const aboutTaste = f => [f.taste, !f.custom && !f.missing && `${f.mg}\u00a0mg kofeinu`].filter(Boolean).join(', ');
+  // letošní den bez roku, starší s ním
+  const ofYear = y => String(y) !== todayKey().slice(0, 4) && h('small', {}, ` ${y}`);
+  const dayAndYear = key => [fmtDate.format(dateOf(key)).replace(' ', '\u00a0'), ofYear(key.slice(0, 4))];
+
+  // Měsíc v malém: kolikrát se v něm příchuť pila a které dny
+  function smallMonth(id, { y, m }) {
+    const mine = inMonth({ y, m }).filter(e => e.flavorId === id), days = [...new Set(mine.map(e => e.date))], today = todayKey();
+    return [
+      h('p', { class: 'info-when' }, h('span', {}, `V\u00a0${MONTHS_IN[m]}`, ofYear(y)), h('b', {}, `${mine.length}×`)),
+      h('div', { class: 'info-days', role: 'img', 'aria-label': listDays(days), style: `--first:${(new Date(y, m, 1).getDay() + 6) % 7 + 1}` }, Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => {
+        const key = `${monthKey(y, m)}-${pad(i + 1)}`, n = days.indexOf(key);
+        return h('i', { class: [n >= 0 ? 'on' : key > today && 'off', key === today && 'now'].filter(Boolean).join(' ') || null, 'data-day': n >= 0 && i + 1, style: n > 0 && `--wait:${Math.round(n * Math.min(50, 400 / days.length))}ms` }, String(i + 1));
+      })),
+    ];
+  }
+
+  // month = měsíc, ze kterého se na plechovku kleplo. Ze sbírky je to ten, kdy se pila naposledy.
+  function openTaste(id, from, month = null) {
+    const f = flavor(id), have = prog.byFlavor.get(id), about = aboutTaste(f);
+    const top = [about && h('p', {}, about), f.from && h('p', { class: 'info-from' }, svg(`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SIGNS.globe}"/></svg>`), h('span', {}, f.from))];
+    const go = f.missing ? null : ['Zapsat', () => handOver(id)];
+    if (!have) {
+      showInfo(f.name, { pic: can(f, { class: 'untasted' }), from, body: [...top, h('p', { class: 'info-say' }, 'Tuhle ve sbírce ještě nemáš.')], facts: [['Za první ochutnání', xp(Progress.XP.taste)]], go });
+      return;
+    }
+    const prices = entries.filter(e => e.flavorId === id && e.price !== null).map(e => e.price), more = have.n > 1;
+    const price = prices.length > 0 && [prices.length > 1 ? 'Průměrná cena' : 'Cena', money(round2(prices.reduce((a, b) => a + b, 0) / prices.length))], first = ['Poprvé', dayAndYear(have.first)];
+    showInfo(f.name, {
+      pic: can(f), from, tone: f.tone, go, body: [...top, ...smallMonth(id, month || monthOf(have.last))],
+      facts: (more ? [['Celkem', `${have.n}×`], price, first, ['Naposledy', dayAndYear(have.last)]] : [first, price]).filter(Boolean),
+    });
+  }
+  function openBadge(b, from) {
+    const part = b.goal > 14 ? 10 / b.goal : 1;
+    showInfo(b.name, {
+      pic: lid(b), from, tone: b.done ? b.tone : undefined,
+      body: [h('p', {}, b.text), !b.done && segments(Math.floor(b.have * part), Math.round(b.goal * part))],
+      facts: b.done ? [[b.secret ? 'Tajné víčko' : 'Hotovo', xp(b.xp)]] : [['Zatím', wanted(b)], ['Odměna', xp(b.xp)]],
+    });
   }
 
   // Tajná víčka se neprozradí, jen napoví. Při každém otevření je nápověda k jinému.
   const MYSTERY = { secret: true, sign: '?', tone: '#8b979d', have: 0, goal: 1 };
   let hint = 0;
-  function openSecrets(hidden) {
+  function openSecrets(hidden, from) {
     const b = hidden[hint++ % hidden.length];
-    showInfo('Tajná víčka', [lid(MYSTERY), h('div', {},
-      h('p', {}, `${plural(hidden.length, 'Zbývá', 'Zbývají', 'Zbývá')} ${hidden.length}. Každé se odemkne samo, až na něj narazíš.`),
-      h('p', { class: 'hint' }, h('b', {}, 'Nápověda'), b.hint))]);
+    showInfo('Tajná víčka', {
+      pic: lid(MYSTERY), from,
+      body: [h('p', {}, `${plural(hidden.length, 'Zbývá', 'Zbývají', 'Zbývá')} ${hidden.length}. Každé se odemkne samo, až na něj narazíš.`)],
+      facts: [['Nápověda', h('span', { class: 'hint' }, b.hint)]],
+    });
   }
 
   // Odměny, které už člověk viděl. Nové se oslaví jednou, při prvním spuštění se jen potichu zapamatují.
@@ -1334,7 +1412,8 @@
   const COUNTRY = { USA: 'USA', Polsko: 'PL', Německo: 'DE', Británie: 'UK', Japonsko: 'JP', Brazílie: 'BR' };
   delete TABS.recent; // naposledy pité jsou vždycky nahoře, vlastní záložku nepotřebují
 
-  function openAdd({ date = todayKey(), entry = null, flavorId = null } = {}) {
+  // from = odkud vybraná plechovka přiletí, když se lednice otevírá z její karty
+  function openAdd({ date = todayKey(), entry = null, flavorId = null, from = null } = {}) {
     draft = entry
       ? { id: entry.id, date: entry.date, flavorId: entry.flavorId, createdAt: entry.createdAt }
       : { id: null, date, flavorId, createdAt: null };
@@ -1349,7 +1428,9 @@
     // dokud police přijíždějí, stačí ty, které jsou vidět; zbytek dole se postaví hned po dojezdu
     clearTimeout(filling);
     $('shelves').classList.toggle('arriving', !draft.flavorId && !isCalm());
+    $('add-dialog').classList.toggle('handed', Boolean(from));
     showDialog('add-dialog');
+    if (from) fly($('show').firstChild, from, 12);
     fitTabs();
     fizz.start();
     filling = setTimeout(() => $('shelves').classList.remove('arriving'), 560);
@@ -1534,13 +1615,14 @@
 
   // Vybraná plechovka přeletí z police obloukem do karty. Karta se při první volbě sama teprve vysouvá, tak se její cesta
   // od letu odečte a obojí dosedne najednou.
-  function fly(img, from) {
-    const stage = document.querySelector('.stage'), to = img.getBoundingClientRect();
-    const late = stage.getBoundingClientRect().top - $('add-form').getBoundingClientRect().top - stage.offsetTop;
-    const x = from.left + from.width / 2 - to.left - to.width / 2, y = from.bottom - to.bottom;
-    img.animate([{ transform: `translate(${x}px, ${y}px) scale(${from.height / to.height})` }, { transform: 'none' }], { duration: 440, easing: GLIDE });
-    img.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `0 ${late > 1 ? -26 : -34}px`, rotate: `${x > 0 ? 8 : -8}deg`, offset: .34 }, { translate: '0 0', rotate: '0deg', offset: .8 }, { translate: '0 0', rotate: '0deg' }], { duration: 480, easing: 'ease-in-out' });
+  function fly(img, from, lift, tilt = 8) {
+    const to = img.getBoundingClientRect();
+    img.animate([{ transform: placed(to, from) }, { transform: 'none' }], { duration: 440, easing: GLIDE });
+    img.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `0 ${-lift}px`, rotate: `${from.left + from.width / 2 > to.left + to.width / 2 ? tilt : -tilt}deg`, offset: .34 }, { translate: '0 0', rotate: '0deg', offset: .8 }, { translate: '0 0', rotate: '0deg' }], { duration: 480, easing: 'ease-in-out' });
+    return to;
   }
+  // Posun a zvětšení, po kterém bude to, co leží v a, vypadat, že stojí v b. Počítá se od středu spodní hrany.
+  const placed = (a, b) => `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.bottom - a.bottom}px) scale(${b.height / a.height})`;
 
   function pick(id, animate = true, origin = null) {
     const changed = draft.flavorId !== id, from = origin?.getBoundingClientRect();
@@ -1560,7 +1642,7 @@
     fizz.tint(f ? f.tone : '#a5dc1e');
     // na mobilu je panel s bublinkami do první volby schovaný, takže ještě nezná svou velikost
     if (first && $('add-dialog').open) { fizz.stop(); fizz.start(); }
-    const about = f ? [f.taste, !f.custom && !f.missing && `${f.mg}\u00a0mg kofeinu`].filter(Boolean).join(', ') : '';
+    const about = f ? aboutTaste(f) : '';
     $('picked').replaceChildren(f ? f.name : 'Vyber plechovku z lednice', ...(about ? [' ', h('small', {}, about)] : []));
     renderGain();
     $('add-save').disabled = !f;
@@ -1573,7 +1655,7 @@
       const moves = animate && !isCalm();
       // v kartě, která už je otevřená, se vymění i popis
       if (moves && !first) [$('picked'), $('gain')].forEach((el, i) => el.animate([{ opacity: 0, translate: '14px 0' }, { opacity: 1, translate: '0 0' }], { duration: 320, delay: 40 * i, easing: GLIDE, fill: 'backwards' }));
-      if (moves && from?.height && img.offsetHeight) fly(img, from);
+      if (moves && from?.height && img.offsetHeight) fly(img, from, first ? 26 : 34);
       else if (moves) {
         img.animate([
           { transform: 'translateY(46px) scale(.72) rotate(-9deg)', opacity: 0 },
@@ -2088,9 +2170,10 @@
 
   function openRestore() {
     const { day, count, text } = night.copy;
-    showInfo(`Záloha ${sinceDay(day)}`, [h('div', { class: 'info-all' },
-      h('p', {}, `Je v\u00a0ní ${records(count)}. Vrátí zápisky, které se od té doby smazaly nebo změnily. Co přibylo potom, zůstane.`),
-      h('button', { type: 'button', class: 'btn go', onclick: () => { $('info-dialog').close(); loadBackup(JSON.parse(text)); } }, 'Načíst zálohu'))]);
+    showInfo(`Záloha ${sinceDay(day)}`, {
+      tone: '#7f95f0', body: [h('p', {}, `Je v\u00a0ní ${records(count)}. Vrátí zápisky, které se od té doby smazaly nebo změnily. Co přibylo potom, zůstane.`)],
+      go: ['Načíst zálohu', () => { $('info-dialog').close(); loadBackup(JSON.parse(text)); }],
+    });
   }
   $('auto-go').addEventListener('click', () => (night.trouble ? fixFile() : openRestore()));
 

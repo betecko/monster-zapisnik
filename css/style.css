@@ -14,7 +14,7 @@
 
 :root {
   color-scheme: dark;
-  --verze: 14; /* viz začátek js/app.js */
+  --verze: 15; /* viz začátek js/app.js */
 
   --bg: #0a0d0e;
   --panel: #141a1d;
@@ -528,9 +528,10 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 @media (hover: hover) { .chip:hover { background: rgb(255 255 255 / .24); } }
 .price .error { margin-top: 4px; }
 /* stejný materiál jako plus ve spodní liště */
-.stage .btn.go { width: 100%; min-height: 58px; margin-top: 16px; border-radius: 99px; font-size: 20px; }
-.stage .btn.go:is(:not(:disabled), .done) { color: var(--go-ink); background: linear-gradient(#c4f545, #9dd71b); box-shadow: inset 0 -7px 12px -6px rgb(48 78 0 / .42), inset 0 6px 11px -6px rgb(255 255 255 / .7), 0 8px 22px -8px rgb(150 210 30 / .5); transition: scale .34s cubic-bezier(.3, 1.6, .5, 1); }
-.stage .btn.go:active:not(:disabled) { scale: .97; transition-duration: .1s; }
+:is(.stage, .card) .btn.go { width: 100%; min-height: 58px; border-radius: 99px; font-size: 20px; }
+.stage .btn.go { margin-top: 16px; }
+:is(.stage, .card) .btn.go:is(:not(:disabled), .done) { color: var(--go-ink); background: linear-gradient(#c4f545, #9dd71b); box-shadow: inset 0 -7px 12px -6px rgb(48 78 0 / .42), inset 0 6px 11px -6px rgb(255 255 255 / .7), 0 8px 22px -8px rgb(150 210 30 / .5); transition: scale .34s cubic-bezier(.3, 1.6, .5, 1); }
+:is(.stage, .card) .btn.go:active:not(:disabled) { scale: .97; transition-duration: .1s; }
 
 /* police */
 .cooler { grid-area: cooler; position: relative; min-height: 0; display: flex; flex-direction: column; }
@@ -869,7 +870,8 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
     --blend: max(0px, 130px - 3 * var(--safe-t));
   }
   :root.short { --inset-max: 0px; --dock-up: 2px; }
-  .short:has(.sheet[open]:not(.leaving)) { background: var(--panel); }
+  .short:has(.sheet[open]:not(.leaving, .card)) { background: var(--panel); }
+  .short .card::backdrop { background: rgb(3 5 6 / .84); }
   :root:has(.wrapped[open]) { background: var(--wr, #000); }
 
   /* Stejná textura ještě jednou pod hodinami, obsah se při posouvání ztratí za ní. */
@@ -1166,6 +1168,9 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
   .fridge:not(.chosen) :is(.stage, .backdrop) { display: none; }
   .fridge.chosen :is(.stage, .backdrop) { animation: panel .44s cubic-bezier(.32, .72, 0, 1); }
   @keyframes panel { from { translate: 0 calc(100% + 70px); } }
+  /* otevřená z karty plechovky: ta už dole stojí, jen se vymění, co v ní je */
+  .fridge.handed :is(.stage, .backdrop) { animation: none; }
+  .fridge.handed .stage > :not(.show, .btn) { animation: fade-in .28s; }
   .backdrop, .stage { grid-area: stage; margin: 0 10px max(10px, var(--safe-b) - 12px); }
   .backdrop { z-index: 4; overflow: visible; border-radius: 40px; box-shadow: 0 -8px 44px rgb(0 0 0 / .6), 0 12px 30px rgb(0 0 0 / .5); }
   .backdrop i { background: linear-gradient(90deg, color-mix(in oklab, var(--tone) 50%, #0d1214), color-mix(in oklab, var(--tone) 26%, #12191b) 46%, color-mix(in oklab, var(--tone) 13%, #141b1d)); }
@@ -1254,3 +1259,4 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 
 /* vypnuté animace (podle systému nebo v nastavení appky) */
 .calm, .calm *, .calm *::before, .calm *::after { animation: none !important; transition: none !important; }
+.calm dialog::backdrop { animation: none !important; }

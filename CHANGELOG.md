@@ -6,11 +6,14 @@ Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí a
 
 ### Nové
 
+- **Nová karta plechovky.** Když v Přehledu klepneš na plechovku, přeletí z řádku do karty ve své barvě. Vedle ní je celý měsíc v malém a rozsvítí se v něm dny, kdy se pila. Pod ním najdeš, kolik jich bylo celkem, průměrnou cenu a kdy to bylo poprvé a naposledy. Zapsat ji pošle rovnou do lednice. Stejnou kartu mají i plechovky ve sbírce, víčka a načtení zálohy.
 - **Přepracovaná lednice.** Po klepnutí na plus už nevyjede tmavé okno, ale další stránka appky. Má stejné pozadí a velký nadpis jako Kalendář a skleněné záložky s bublinkou jako spodní lišta. Plechovky stojí po čtyřech na skleněných policích a při otevření nad nimi naskočí světlo. Ta, na kterou klepneš, přeletí z police do karty dole a obrazovka se zabarví podle ní.
 - **Nová animace měsíce u zálohy.** Po zapnutí z měsíce sjede stín a ze srpku se rozsvítí zlatý úplněk s krátery. Od něj se po kartě rozlije noc, vyjdou hvězdy a jedna spadne. Po vypnutí se zase vrátí srpek.
 
 ### Opravené
 
+- Kolem křížku v otevřeném okně už nesvítí zelený kroužek.
+- S vypnutými animacemi už se neprolíná ani ztmavení za oknem.
 - Při přepnutí na Postup už přes stránku neprobliknou dva tmavé obdélníky.
 
 ## 1. ledna 2027

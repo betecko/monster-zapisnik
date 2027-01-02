@@ -99,7 +99,7 @@
 .album-shelf .have::before { content: ""; position: absolute; inset: 0; background: radial-gradient(50% 84% at 50% 100%, color-mix(in oklab, var(--tone) 85%, transparent), transparent); opacity: .34; }
 .album-shelf .have img { -webkit-box-reflect: below -1px linear-gradient(transparent 91%, rgb(0 0 0 / .5)); }
 /* neochutnané čekají jako mléčný obrys, stejný jako u plechovky, která se teprve načítá */
-.album-shelf button:not(.have) img, .info-can.missing img { filter: brightness(0) invert(1); opacity: .13; }
+.album-shelf button:not(.have) img, .info-pic .untasted { filter: brightness(0) invert(1); opacity: .13; }
 .album-shelf button:active img { scale: .94; }
 
 .badges ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 26px 8px; }
@@ -111,24 +111,86 @@
 
 .rules { border-top: 1px solid var(--line); }
 .rules summary { padding: 16px 0; font-weight: 600; cursor: pointer; }
-.rules dl > div, .info dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
-.rules dt, .info dt { color: var(--ink-2); }
-.rules dd, .info dd { font-weight: 600; text-align: right; }
+.rules dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+.rules dt { color: var(--ink-2); }
+.rules dd { font-weight: 600; text-align: right; }
 
-/* ---------- Podrobnosti ---------- */
+/* ---------- Karta plechovky, víčka a zálohy ---------- */
 
-.info { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; padding: 4px 24px 28px; overflow-y: auto; }
-.info .lid { --size: 112px; }
-.info-can { width: 104px; display: grid; place-items: center; border-radius: 14px; background: radial-gradient(70% 60% at 50% 62%, color-mix(in oklab, var(--tone) 55%, transparent), transparent); }
-.info-can img { height: 190px; max-width: 90px; object-fit: contain; }
-.info-can.missing { background: none; }
-.info p + p, .info .segments { margin-top: 12px; }
-.info .segments { flex: none; }
-.info-all { grid-column: 1 / -1; }
-.info-all .btn { width: 100%; min-height: 56px; margin-top: 20px; border-radius: 14px; font-size: 18px; }
-.info .ok { font-weight: 600; color: var(--go-hi); }
-.info .hint { padding: 11px 14px 12px; border-radius: 12px; background: rgb(255 255 255 / .07); }
-.info .hint b { display: block; font-size: 14px; color: var(--ink-2); }
+/* Stejná karta jako v lednici: má barvu příchutě a plechovka z ní nahoře kouká ven. */
+.card {
+  width: min(470px, calc(100vw - 24px));
+  max-height: none;
+  overflow: visible;
+  border-radius: 34px;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--tone) 50%, #0d1214), color-mix(in oklab, var(--tone) 26%, #12191b) 46%, color-mix(in oklab, var(--tone) 13%, #141b1d));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 34%, transparent), inset 0 1px 0 rgb(255 255 255 / .18), 0 -8px 44px rgb(0 0 0 / .6), 0 12px 30px rgb(0 0 0 / .5);
+}
+.card[open] { display: block; }
+/* za kartou zůstane světlo její barvy */
+.card::backdrop { background: radial-gradient(130% 78% at 50% 104%, color-mix(in oklab, var(--tone) 30%, transparent), transparent), rgb(3 5 6 / .84); }
+.card-in {
+  /* šířka sloupce s plechovkou a o kolik z karty nahoře kouká */
+  --pic: 128px;
+  --over: 86px;
+  --top: 24px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template: "pic head" auto "pic main" 1fr "facts facts" auto "foot foot" auto / var(--pic) minmax(0, 1fr);
+  column-gap: 16px;
+  padding: var(--top) 18px 14px;
+  border-radius: inherit;
+}
+.card-in.plain { grid-template: "head" auto "main" auto "facts" auto "foot" auto / minmax(0, 1fr); padding-left: 22px; }
+/* bublinky stoupají jen za plechovkou, ať nerozptylují u čísel */
+.card canvas { position: absolute; z-index: -1; top: 0; left: 0; width: 56%; height: 100%; border-radius: inherit; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, #000 56%, transparent 96%); mask-image: linear-gradient(90deg, #000 56%, transparent 96%); }
+.card .sheet-head { grid-area: head; position: static; display: block; padding: 0 46px 0 0; }
+.card .sheet-head::before { content: none; }
+.card h2 { padding: 0; font-size: 26px; font-weight: 700; line-height: 1.05; }
+.card .sheet-head .close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; background: rgb(255 255 255 / .1); }
+.card .info { display: contents; }
+
+.info-pic { grid-area: pic; position: relative; margin-top: calc(-1 * (var(--top) + var(--over))); }
+.info-pic::before { content: ""; position: absolute; bottom: -9px; left: 4px; right: 4px; height: 20px; border-radius: 50%; background: radial-gradient(rgb(0 0 0 / .75), transparent 70%); }
+.info-pic > * { position: absolute; bottom: 0; transform-origin: 50% 100%; }
+.info-pic img { width: 100%; height: min(100%, var(--pic) * 2.5); object-fit: contain; object-position: bottom; }
+.info-pic .untasted { opacity: .2; }
+.info-pic img:not(.untasted) { filter: drop-shadow(0 0 32px color-mix(in oklab, var(--tone) 50%, transparent)); }
+.info-pic .lid { --size: 120px; bottom: auto; top: calc(var(--over) - 34px); left: 50%; margin-left: -60px; }
+.info-pic.round::before { content: none; }
+/* odkud obrázek odletěl, tam zatím není */
+.flown, .handing .info-pic > * { visibility: hidden; }
+
+.info-main { grid-area: main; display: flex; flex-direction: column; padding-top: 4px; line-height: 1.35; }
+.info-main > p { opacity: .88; }
+.info-main .info-from { display: flex; align-items: flex-start; gap: 6px; margin-top: 3px; font-size: 15px; }
+.info-from svg { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.9; }
+.info-main .info-say { margin-top: 10px; }
+.info-main .segments { flex: none; margin-top: 14px; }
+
+/* měsíc v malém */
+.info-main .info-when { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: auto 0 9px; padding-top: 16px; font: 600 18px/1 var(--display); opacity: 1; }
+.info-when b { font: 700 34px/.8 var(--tight); }
+.info-when small { font-size: 16px; opacity: .66; }
+.info-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.info-days i { position: relative; height: 20px; border-radius: 6px; background: rgb(255 255 255 / .1); font: 700 13px/20px var(--tight); text-align: center; color: rgb(255 255 255 / .46); }
+.info-days i:first-child { grid-column-start: var(--first); }
+.info-days .off { background: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); color: rgb(255 255 255 / .26); }
+.info-days .now { box-shadow: 0 0 0 1.5px var(--go); color: var(--go-hi); }
+/* den, kdy se příchuť pila, se po příjezdu karty rozsvítí */
+.info-days .on::after { content: attr(data-day); position: absolute; inset: 0; border-radius: inherit; background: color-mix(in oklab, var(--tone) 86%, #fff); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), 0 0 14px -1px var(--tone); color: #0b0f0c; animation: light-up .36s calc(.3s + var(--wait, 0ms)) cubic-bezier(.3, 1.6, .5, 1) backwards; }
+@keyframes light-up { from { opacity: 0; scale: .5; } }
+
+.info-facts { grid-area: facts; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 18px -4px 0; }
+.info-facts > div { padding: 10px 14px 11px; border-radius: 18px; background: linear-gradient(rgb(255 255 255 / .11), rgb(255 255 255 / .06)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06), inset 0 1px 0 rgb(255 255 255 / .1); }
+.info-facts > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+.info-facts dt { font-size: 14px; line-height: 1.3; color: rgb(255 255 255 / .74); }
+.info-facts dd { font: 600 21px/1.2 var(--display); }
+.info-facts small { font-size: .8em; opacity: .66; }
+.info-facts .xp { font-weight: inherit; }
+.info-facts .hint { display: block; padding-top: 2px; font: 16px/1.4 var(--text); }
+.card .sheet-foot { grid-area: foot; margin: 14px -4px 0; padding: 0; border: 0; }
 
 /* ---------- Oslava ---------- */
 
@@ -173,11 +235,49 @@
   .level { gap: 28px; }
   .album-shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .badges ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .info { padding: 4px 18px calc(24px + var(--safe-b)); gap: 20px; }
+  /* karta plave dole jako ta v lednici a chytit a stáhnout jde za kterékoli místo */
+  .card { width: calc(100% - 20px); margin: auto 10px max(10px, var(--safe-b) - 12px); border-radius: 40px; }
+  .card[open] { animation: card .44s cubic-bezier(.32, .72, 0, 1); }
+  @keyframes card { from { translate: 0 calc(100% + 150px); } }
+  .card-in { touch-action: none; }
+  .info-facts dd { font-size: min(21px, 5.2vw); }
   .sheet-foot:not([hidden]) { background: inherit; }
   .reward .unlock-actions .btn { min-height: 58px; }
+}
+@media (max-width: 374px) {
+  .card-in { --pic: 112px; column-gap: 14px; }
+  .info-facts > div { padding-left: 12px; padding-right: 10px; }
+  .info-facts dd { font-size: 5vw; }
 }
 @media (max-width: 350px) {
   .level h1 { font-size: 56px; }
   .level { gap: 20px; }
+  .card-in { --pic: 92px; column-gap: 12px; }
+  .card h2 { font-size: 24px; }
+  .info-pic .lid { --size: 92px; margin-left: -46px; }
+}
+
+/* karta na nízkém displeji */
+@media (max-height: 620px) {
+  .card-in { --top: 18px; --over: 50px; }
+  .info-pic img { height: min(100%, var(--pic) * 2.3); }
+  .card h2 { font-size: 24px; }
+  .card .sheet-head .close { top: 10px; right: 10px; }
+  .info-main .info-when { margin-bottom: 7px; padding-top: 11px; }
+  .info-days { gap: 3px; }
+  .info-days i { height: 17px; font-size: 12px; line-height: 17px; }
+  .info-facts { margin-top: 13px; }
+  .info-facts > div { padding-top: 7px; padding-bottom: 8px; }
+  .card .sheet-foot { margin-top: 10px; }
+  .card .btn.go { min-height: 50px; }
+}
+/* naležato: dlaždice a tlačítko stojí vedle měsíce */
+@media (min-width: 600px) and (max-height: 560px) {
+  .card { width: min(720px, 100vw - 2 * max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))); margin: auto auto max(10px, var(--safe-b) - 12px); }
+  .card-in { --over: 34px; }
+  .card-in:not(.plain) { grid-template: "pic head facts" auto "pic main facts" 1fr "pic main foot" auto / var(--pic) minmax(0, 1fr) minmax(0, 1.2fr); }
+  .card-in:not(.plain) .sheet-head { padding-right: 0; }
+  .card-in:not(.plain) .info-facts { align-content: start; margin-top: 44px; }
+  .info-facts > div { padding-left: 12px; padding-right: 8px; }
+  .info-facts dd { font-size: 18px; }
 }

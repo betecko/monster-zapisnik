@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="cs" data-verze="14">
+<html lang="cs" data-verze="15">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
@@ -174,7 +174,7 @@
   <!-- Co se pilo v daný den -->
   <dialog id="day-dialog" class="sheet" aria-labelledby="day-title">
     <header class="sheet-head">
-      <h2 id="day-title"></h2>
+      <h2 id="day-title" tabindex="-1" autofocus></h2>
       <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <ul class="entries" id="day-entries"></ul>
@@ -185,7 +185,7 @@
   <dialog id="flavors-dialog" class="sheet wide" aria-labelledby="flavors-title">
     <header class="sheet-head">
       <div>
-        <h2 id="flavors-title">Příchutě</h2>
+        <h2 id="flavors-title" tabindex="-1" autofocus>Příchutě</h2>
         <p>Klepni na plechovku, když ji chceš přejmenovat, skrýt nebo jí dát vlastní fotku.</p>
       </div>
       <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -198,7 +198,7 @@
   <dialog id="flavor-dialog" class="sheet" aria-labelledby="flavor-title">
     <form id="flavor-form" novalidate>
       <header class="sheet-head">
-        <h2 id="flavor-title"></h2>
+        <h2 id="flavor-title" tabindex="-1" autofocus></h2>
         <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </header>
       <div class="flavor-edit">
@@ -245,7 +245,7 @@
       <canvas id="unlock-fizz" aria-hidden="true"></canvas>
       <svg class="padlock" viewBox="0 0 48 60" aria-hidden="true"><path class="shackle" d="M12 30V17a12 12 0 0 1 24 0v13"/><rect x="4" y="27" width="40" height="31" rx="7"/><path class="hole" d="M24 38v9"/></svg>
       <p class="unlock-year" id="unlock-year" aria-hidden="true"></p>
-      <h2 id="unlock-title"></h2>
+      <h2 id="unlock-title" tabindex="-1" autofocus></h2>
       <p id="unlock-text"></p>
       <p class="quip" id="unlock-quip"></p>
       <div class="unlock-actions">
@@ -256,14 +256,17 @@
     </div>
   </dialog>
 
-  <!-- Podrobnosti o příchuti ve sbírce nebo o víčku -->
-  <dialog id="info-dialog" class="sheet" aria-labelledby="info-title">
-    <header class="sheet-head">
-      <h2 id="info-title"></h2>
-      <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </header>
-    <div class="info" id="info-body"></div>
-    <footer class="sheet-foot" id="info-foot"><button type="button" class="btn go" id="info-add">Zapsat</button></footer>
+  <!-- Karta plechovky, víčka nebo zálohy -->
+  <dialog id="info-dialog" class="sheet card" aria-labelledby="info-title">
+    <div class="card-in">
+      <canvas id="info-fizz" aria-hidden="true"></canvas>
+      <header class="sheet-head">
+        <h2 id="info-title" tabindex="-1" autofocus></h2>
+        <button type="button" class="btn icon close" data-close aria-label="Zavřít"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <div class="info" id="info-body"></div>
+      <footer class="sheet-foot" id="info-foot"><button type="button" class="btn go" id="info-add"></button></footer>
+    </div>
   </dialog>
 
   <!-- Nové víčko, splněná výzva nebo level -->
@@ -271,7 +274,7 @@
     <div class="unlock-in">
       <canvas id="reward-fizz" aria-hidden="true"></canvas>
       <div class="reward-show" id="reward-show" aria-hidden="true"></div>
-      <h2 id="reward-title"></h2>
+      <h2 id="reward-title" tabindex="-1" autofocus></h2>
       <ul class="reward-list" id="reward-list"></ul>
       <div class="unlock-actions"><button type="button" class="btn go" data-close>Paráda</button></div>
     </div>
