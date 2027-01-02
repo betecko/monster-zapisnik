@@ -9,6 +9,10 @@ Změny v appce, nejnovější nahoře. Web i APK se aktualizují samy, stačí a
 - **Přepracovaná lednice.** Po klepnutí na plus už nevyjede tmavé okno, ale další stránka appky. Má stejné pozadí a velký nadpis jako Kalendář a skleněné záložky s bublinkou jako spodní lišta. Plechovky stojí po čtyřech na skleněných policích a při otevření nad nimi naskočí světlo. Ta, na kterou klepneš, přeletí z police do karty dole a obrazovka se zabarví podle ní.
 - **Nová animace měsíce u zálohy.** Po zapnutí z měsíce sjede stín a ze srpku se rozsvítí zlatý úplněk s krátery. Od něj se po kartě rozlije noc, vyjdou hvězdy a jedna spadne. Po vypnutí se zase vrátí srpek.
 
+### Opravené
+
+- Při přepnutí na Postup už přes stránku neprobliknou dva tmavé obdélníky.
+
 ## 1. ledna 2027
 
 ### Nové

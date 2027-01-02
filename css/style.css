@@ -14,7 +14,7 @@
 
 :root {
   color-scheme: dark;
-  --verze: 13; /* viz začátek js/app.js */
+  --verze: 14; /* viz začátek js/app.js */
 
   --bg: #0a0d0e;
   --panel: #141a1d;
@@ -598,8 +598,8 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
 }
 /* Žárovka pod stropem vitríny. Police přijedou potmě a světlo se za jízdy po bliknutí rozsvítí, jako v opravdové lednici. */
 .shelves section::after { content: ""; position: absolute; top: 42px; left: 0; right: 0; height: 190px; border-radius: 22px 22px 0 0; background: radial-gradient(62% 100% at 50% 0, rgb(232 255 246 / .17), transparent); pointer-events: none; }
-.arriving section::after { animation: lamp .54s linear; }
-.arriving section::before { content: ""; position: absolute; z-index: 1; inset: 42px 0 0; border-radius: 22px; background: rgb(5 8 9 / .62); opacity: 0; pointer-events: none; animation: dark .54s linear; }
+.shelves.arriving section::after { animation: lamp .54s linear; }
+.shelves.arriving section::before { content: ""; position: absolute; z-index: 1; inset: 42px 0 0; border-radius: 22px; background: rgb(5 8 9 / .62); opacity: 0; pointer-events: none; animation: dark .54s linear; }
 @keyframes lamp { 0%, 32% { opacity: 0; } 35% { opacity: 1; } 43%, 54% { opacity: .1; } 58% { opacity: 1; } 65% { opacity: .5; } 74%, 100% { opacity: 1; } }
 @keyframes dark { 0%, 32% { opacity: 1; } 35% { opacity: .2; } 43%, 54% { opacity: .9; } 58% { opacity: 0; } 65% { opacity: .4; } 74%, 100% { opacity: 0; } }
 .can { position: relative; display: block; padding: 0; border: 0; border-radius: 12px; background: none; }
@@ -1121,7 +1121,7 @@ dialog.leaving::backdrop { animation: undim .26s ease-in forwards; }
   .fridge[open] :is(.fridge-head, .tab-bar, .close) { animation: show-up .34s .06s cubic-bezier(.32, .72, 0, 1) backwards; }
   .fridge[open] .tab-bar { animation-delay: .1s; }
   .fridge[open] .shelves { animation: pull-up .5s cubic-bezier(.32, .72, 0, 1); }
-  .arriving > :nth-child(2) { animation: lag .54s cubic-bezier(.32, .72, 0, 1); }
+  .shelves.arriving > :nth-child(2) { animation: lag .54s cubic-bezier(.32, .72, 0, 1); }
   @keyframes show-up { from { opacity: 0; translate: 0 22px; } }
   @keyframes pull-up { from { opacity: 0; translate: 0 56vh; } 40% { opacity: 1; } }
   @keyframes lag { from { translate: 0 90px; } }
